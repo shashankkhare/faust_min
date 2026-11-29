@@ -22,7 +22,7 @@ mypm = library("physmodels.lib") with { maxLength = 20; };
 freq = hslider("freq", 130.81, 40, 1000, 0.1) : si.smoo;
 velocity = hslider("velocity", 0.5, 0, 1, 0.01);
 gate = button("gate");
-gain = hslider("gain", 0.5, 0, 1, 0.01) : si.smoo;
+gain = hslider("gain", 1.0, 0, 1, 0.01) : si.smooth(0.03);
 
 bowPressureTarget = hslider("bowPressure", 0.4, 0.0, 1.0, 0.001) : si.smoo;
 bowVelocityTarget = hslider("bowVelocity", 0.1, 0.0, 1.0, 0.001) : si.smoo;
@@ -70,4 +70,4 @@ stringLength = humanizedFreq : mypm.f2l;
 process = celloModel(stringLength, bowPressure, bowVelocity, bowPosition)
           : *(releaseEnv)
           : fi.dcblocker
-          : ma.tanh * gain * velGain;
+          : ma.tanh * (gain * 15.5) * velGain;

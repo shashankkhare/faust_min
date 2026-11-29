@@ -268,7 +268,7 @@ class FaustCelloDSP : public dsp {
 		fHslider3 = FAUSTFLOAT(5.0f);
 		fHslider4 = FAUSTFLOAT(0.10000000000000001f);
 		fHslider5 = FAUSTFLOAT(0.40000000000000002f);
-		fHslider6 = FAUSTFLOAT(0.5f);
+		fHslider6 = FAUSTFLOAT(1.0f);
 		fHslider7 = FAUSTFLOAT(0.5f);
 	}
 	
@@ -414,7 +414,7 @@ class FaustCelloDSP : public dsp {
 		ui_interface->addHorizontalSlider("bowPressure", &fHslider5, FAUSTFLOAT(0.400000006f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.00100000005f));
 		ui_interface->addHorizontalSlider("bowVelocity", &fHslider4, FAUSTFLOAT(0.100000001f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.00100000005f));
 		ui_interface->addHorizontalSlider("freq", &fHslider1, FAUSTFLOAT(130.809998f), FAUSTFLOAT(40.0f), FAUSTFLOAT(1000.0f), FAUSTFLOAT(0.100000001f));
-		ui_interface->addHorizontalSlider("gain", &fHslider6, FAUSTFLOAT(0.5f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.00999999978f));
+		ui_interface->addHorizontalSlider("gain", &fHslider6, FAUSTFLOAT(1.0f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.00999999978f));
 		ui_interface->addButton("gate", &fButton0);
 		ui_interface->addHorizontalSlider("velocity", &fHslider7, FAUSTFLOAT(0.5f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.00999999978f));
 		ui_interface->addHorizontalSlider("vibrato_depth", &fHslider2, FAUSTFLOAT(0.00800000038f), FAUSTFLOAT(0.0f), FAUSTFLOAT(0.0299999993f), FAUSTFLOAT(0.00100000005f));
@@ -434,7 +434,7 @@ class FaustCelloDSP : public dsp {
 		float fSlow7 = (fConst7 * float(fHslider4));
 		float fSlow8 = (fConst7 * float(fHslider5));
 		float fSlow9 = (fConst23 * fSlow3);
-		float fSlow10 = (fConst7 * float(fHslider6));
+		float fSlow10 = (0.970000029f * float(fHslider6));
 		float fSlow11 = (fConst7 * ((0.75f * float(fHslider7)) + 0.25f));
 		for (int i0 = 0; (i0 < count); i0 = (i0 + 1)) {
 			iRec11[0] = 0;
@@ -587,11 +587,11 @@ class FaustCelloDSP : public dsp {
 			fVec4[0] = fTemp58;
 			float fTempFTZ40 = ((fTemp58 + (0.995000005f * fRec0[1])) - fVec4[1]);
 			fRec0[0] = ((std::fabs(fTempFTZ40) > 1.17549435e-38f) ? fTempFTZ40 : 0.0f);
-			float fTempFTZ41 = (fSlow10 + (fConst8 * fRec47[1]));
+			float fTempFTZ41 = (fSlow10 + (0.0299999993f * fRec47[1]));
 			fRec47[0] = ((std::fabs(fTempFTZ41) > 1.17549435e-38f) ? fTempFTZ41 : 0.0f);
 			float fTempFTZ42 = (fSlow11 + (fConst8 * fRec48[1]));
 			fRec48[0] = ((std::fabs(fTempFTZ42) > 1.17549435e-38f) ? fTempFTZ42 : 0.0f);
-			output0[i0] = FAUSTFLOAT(((float(tanhf(float(fRec0[0]))) * fRec47[0]) * fRec48[0]));
+			output0[i0] = FAUSTFLOAT((15.5f * ((float(tanhf(float(fRec0[0]))) * fRec47[0]) * fRec48[0])));
 			iRec11[1] = iRec11[0];
 			iVec0[1] = iVec0[0];
 			fRec24[1] = fRec24[0];

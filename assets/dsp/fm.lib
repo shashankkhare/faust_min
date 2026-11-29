@@ -160,11 +160,7 @@ with {
     // 3. JET PRE-DELAY
     // Split into a fixed offset plus a mouth-position term so flute.dsp and
     // bansuri.dsp can share this model while keeping their own embouchure feel.
-    jet_del = (calibrated_period * 0.5) * max(0.02, jetDelBias + (mouthPos * jetDelScale));
-
-    // Isolate integer and fractional parts for the main bore tracking
-    int_bore = int(bore_del);
-    frac_bore = bore_del - int_bore;
+    jet_del = max(0.0, (calibrated_period * 0.5) * max(0.02, jetDelBias + (mouthPos * jetDelScale)));
 
     // Stable wall loss lowpass parameters
     wall_cutoff = 8500.0 - (loss * 6500.0);
@@ -212,7 +208,7 @@ with {
     // mode it drove the old clipper into hard clip. That was the low-register crack.
     flute_loop(bore_reflection) = net_pressure
     with {
-        delayed_jet = excitation - bore_reflection : de.delay(16384, int(jet_del));
+        delayed_jet = excitation - bore_reflection : de.fdelay(16384, jet_del);
 
         // Monotone valve curve. Small-signal gain is jet_gain (> 1, so the loop
         // sustains itself) and the slope decays smoothly to zero as the drive
@@ -229,10 +225,11 @@ with {
 
         net_pressure = jet_wave + recovery_stimulus;
     };
-    // Main acoustic body loop containing precise fractional reflections
+    // Main acoustic body loop containing precise fractional reflections.
+    // Pass full bore_del (>= 0.6) directly to de.fdelay1a, which internally
+    // splits integer + fractional delay around offset 0.5 without wrap jumps.
     raw_wave = flute_loop ~ (
-        de.delay(16384, int_bore)
-        : de.fdelay1a(1024, frac_bore)
+        de.fdelay1a(16384, max(0.6, bore_del))
         : fi.dcblocker
         : fi.lowpass(2, mode_cutoff)
         : * (g_wall)

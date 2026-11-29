@@ -190,6 +190,7 @@ int InstrumentMapper::getPolyphonyVoices(int id) {
         case 22: return 6; // Electric Guitar
         case 23: return 4; // Bass
         case 39: return 8; // Guzheng
+        case 45: return 6; // Santoor
         case 54: return 6; // Harmonium
         default: return 1; // Monophonic by default
     }
@@ -203,6 +204,7 @@ bool InstrumentMapper::isPolyphonic(int id) {
         case 22: return true; // Electric Guitar
         case 39: return true; // Guzheng
         case 44: return true; // Sarod — drone, let strings ring into next pluck
+        case 45: return true; // Santoor — 100-string dulcimer, courses ring across bridges
         case 54: return true; // Harmonium — polyphonic/drone behaviour
         default: return false;
     }
@@ -299,8 +301,12 @@ std::string InstrumentMapper::getDSPPathForID(int id, const std::string& assetBa
         case 38: return base + "dhol.dsp";
         case 39: return base + "guzheng.dsp";
         case 40: return base + "erhu.dsp";
+        case 41: return base + "wind.dsp";
+        case 42: return base + "thunder.dsp";
         case 43: return base + "dagu.dsp";
         case 44: return base + "sarod.dsp";
+        case 45: return base + "santoor.dsp";
+        case 46: return base + "tumbi.dsp";
         case 47: return base + "tibetanbowl.dsp";
         case 48: return base + "ngachen.dsp";
         case 49: return base + "mridangam.dsp";

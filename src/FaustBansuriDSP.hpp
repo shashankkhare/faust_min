@@ -106,13 +106,12 @@ class FaustBansuriDSP : public dsp {
 	float fRec14[2];
 	float fConst10;
 	FAUSTFLOAT fHslider6;
-	int IOTA;
-	float fVec2[2048];
-	float fVec3[2];
+	float fVec2[2];
 	float fRec17[2];
 	float fRec16[2];
 	float fRec15[3];
-	float fVec4[32768];
+	int IOTA;
+	float fVec3[32768];
 	float fRec5[8192];
 	float fConst14;
 	FAUSTFLOAT fHslider7;
@@ -298,42 +297,39 @@ class FaustBansuriDSP : public dsp {
 		for (int l14 = 0; (l14 < 2); l14 = (l14 + 1)) {
 			fRec14[l14] = 0.0f;
 		}
-		IOTA = 0;
-		for (int l15 = 0; (l15 < 2048); l15 = (l15 + 1)) {
+		for (int l15 = 0; (l15 < 2); l15 = (l15 + 1)) {
 			fVec2[l15] = 0.0f;
 		}
 		for (int l16 = 0; (l16 < 2); l16 = (l16 + 1)) {
-			fVec3[l16] = 0.0f;
+			fRec17[l16] = 0.0f;
 		}
 		for (int l17 = 0; (l17 < 2); l17 = (l17 + 1)) {
-			fRec17[l17] = 0.0f;
+			fRec16[l17] = 0.0f;
 		}
-		for (int l18 = 0; (l18 < 2); l18 = (l18 + 1)) {
-			fRec16[l18] = 0.0f;
+		for (int l18 = 0; (l18 < 3); l18 = (l18 + 1)) {
+			fRec15[l18] = 0.0f;
 		}
-		for (int l19 = 0; (l19 < 3); l19 = (l19 + 1)) {
-			fRec15[l19] = 0.0f;
+		IOTA = 0;
+		for (int l19 = 0; (l19 < 32768); l19 = (l19 + 1)) {
+			fVec3[l19] = 0.0f;
 		}
-		for (int l20 = 0; (l20 < 32768); l20 = (l20 + 1)) {
-			fVec4[l20] = 0.0f;
+		for (int l20 = 0; (l20 < 8192); l20 = (l20 + 1)) {
+			fRec5[l20] = 0.0f;
 		}
-		for (int l21 = 0; (l21 < 8192); l21 = (l21 + 1)) {
-			fRec5[l21] = 0.0f;
+		for (int l21 = 0; (l21 < 2); l21 = (l21 + 1)) {
+			fRec18[l21] = 0.0f;
 		}
-		for (int l22 = 0; (l22 < 2); l22 = (l22 + 1)) {
-			fRec18[l22] = 0.0f;
+		for (int l22 = 0; (l22 < 4); l22 = (l22 + 1)) {
+			fRec21[l22] = 0.0f;
 		}
-		for (int l23 = 0; (l23 < 4); l23 = (l23 + 1)) {
-			fRec21[l23] = 0.0f;
+		for (int l23 = 0; (l23 < 3); l23 = (l23 + 1)) {
+			fRec20[l23] = 0.0f;
 		}
 		for (int l24 = 0; (l24 < 3); l24 = (l24 + 1)) {
-			fRec20[l24] = 0.0f;
+			fRec19[l24] = 0.0f;
 		}
 		for (int l25 = 0; (l25 < 3); l25 = (l25 + 1)) {
-			fRec19[l25] = 0.0f;
-		}
-		for (int l26 = 0; (l26 < 3); l26 = (l26 + 1)) {
-			fRec1[l26] = 0.0f;
+			fRec1[l25] = 0.0f;
 		}
 	}
 	
@@ -417,24 +413,25 @@ class FaustBansuriDSP : public dsp {
 			fRec14[0] = ((std::fabs(fTempFTZ9) > 1.17549435e-38f) ? fTempFTZ9 : 0.0f);
 			float fTemp7 = (0.99000001f - (0.0399999991f * fRec14[0]));
 			float fTemp8 = std::max<float>(40.0f, fTemp1);
-			fVec2[(IOTA & 2047)] = fRec5[((IOTA - (std::min<int>(16384, std::max<int>(0, int(((fSlow9 / fTemp8) + -2.5f)))) + 1)) & 8191)];
-			float fTemp9 = (fSlow10 / fTemp8);
-			float fTemp10 = float(int((fTemp9 + -2.5f)));
-			float fTemp11 = (fTemp9 + (-2.99998999f - fTemp10));
-			float fTemp12 = fVec2[((IOTA - std::min<int>(1024, std::max<int>(0, int(fTemp11)))) & 2047)];
-			fVec3[0] = fTemp12;
-			float fTemp13 = (fTemp10 + std::floor(fTemp11));
-			float fTempFTZ10 = (fVec3[1] - (((fTemp13 + (3.5f - fTemp9)) * (fRec17[1] - fTemp12)) / (fTemp9 + (-1.5f - fTemp13))));
+			float fTemp9 = fRec5[((IOTA - (std::min<int>(16384, std::max<int>(0, int((std::max<float>(0.600000024f, ((fSlow9 / fTemp8) + -2.5f)) + -0.499989986f)))) + 1)) & 8191)];
+			fVec2[0] = fTemp9;
+			float fTemp10 = std::max<float>(0.600000024f, ((fSlow10 / fTemp8) + -2.5f));
+			float fTemp11 = std::floor((fTemp10 + -0.499989986f));
+			float fTempFTZ10 = (fVec2[1] - (((fTemp11 + (1.0f - fTemp10)) * (fRec17[1] - fTemp9)) / (fTemp10 + (1.0f - fTemp11))));
 			fRec17[0] = ((std::fabs(fTempFTZ10) > 1.17549435e-38f) ? fTempFTZ10 : 0.0f);
 			float fTempFTZ11 = ((fRec17[0] + (0.995000005f * fRec16[1])) - fRec17[1]);
 			fRec16[0] = ((std::fabs(fTempFTZ11) > 1.17549435e-38f) ? fTempFTZ11 : 0.0f);
-			float fTemp14 = std::tan((fConst8 * std::min<float>((8500.0f - (6500.0f * fRec14[0])), std::max<float>((fSlow11 * fTemp1), 100.0f))));
-			float fTemp15 = (1.0f / fTemp14);
-			float fTemp16 = (((fTemp15 + 1.41421354f) / fTemp14) + 1.0f);
-			float fTempFTZ12 = (fRec16[0] - (((fRec15[2] * (((fTemp15 + -1.41421354f) / fTemp14) + 1.0f)) + (2.0f * (fRec15[1] * (1.0f - (1.0f / FaustBansuriDSP_faustpower2_f(fTemp14)))))) / fTemp16));
+			float fTemp12 = std::tan((fConst8 * std::min<float>((8500.0f - (6500.0f * fRec14[0])), std::max<float>((fSlow11 * fTemp1), 100.0f))));
+			float fTemp13 = (1.0f / fTemp12);
+			float fTemp14 = (((fTemp13 + 1.41421354f) / fTemp12) + 1.0f);
+			float fTempFTZ12 = (fRec16[0] - (((fRec15[2] * (((fTemp13 + -1.41421354f) / fTemp12) + 1.0f)) + (2.0f * (fRec15[1] * (1.0f - (1.0f / FaustBansuriDSP_faustpower2_f(fTemp12)))))) / fTemp14));
 			fRec15[0] = ((std::fabs(fTempFTZ12) > 1.17549435e-38f) ? fTempFTZ12 : 0.0f);
-			fVec4[(IOTA & 32767)] = ((0.5f * fTemp6) - ((fTemp7 * (fRec15[2] + (fRec15[0] + (2.0f * fRec15[1])))) / fTemp16));
-			float fTempFTZ13 = ((4.85714293f * (float(tanhf(float((0.349999994f * std::max<float>(-1.5f, std::min<float>(1.5f, fVec4[((IOTA - std::min<int>(16384, std::max<int>(0, int((fSlow10 * (std::max<float>(0.0199999996f, (0.449999988f * fRec13[0])) / fTemp8)))))) & 32767)])))))) / fTemp7)) + (4.99999987e-05f * fTemp6));
+			float fTemp15 = ((0.5f * fTemp6) - ((fTemp7 * (fRec15[2] + (fRec15[0] + (2.0f * fRec15[1])))) / fTemp14));
+			fVec3[(IOTA & 32767)] = fTemp15;
+			float fTemp16 = std::max<float>(0.0f, (fSlow10 * (std::max<float>(0.0199999996f, (0.449999988f * fRec13[0])) / fTemp8)));
+			int iTemp17 = int(fTemp16);
+			float fTemp18 = std::floor(fTemp16);
+			float fTempFTZ13 = ((4.85714293f * (float(tanhf(float((0.349999994f * std::max<float>(-1.5f, std::min<float>(1.5f, ((fVec3[((IOTA - std::min<int>(16385, std::max<int>(0, iTemp17))) & 32767)] * (fTemp18 + (1.0f - fTemp16))) + ((fTemp16 - fTemp18) * fVec3[((IOTA - std::min<int>(16385, std::max<int>(0, (iTemp17 + 1)))) & 32767)])))))))) / fTemp7)) + (4.99999987e-05f * fTemp6));
 			fRec5[(IOTA & 8191)] = ((std::fabs(fTempFTZ13) > 1.17549435e-38f) ? fTempFTZ13 : 0.0f);
 			float fTempFTZ14 = (fSlow12 + (fConst7 * fRec18[1]));
 			fRec18[0] = ((std::fabs(fTempFTZ14) > 1.17549435e-38f) ? fTempFTZ14 : 0.0f);
@@ -461,12 +458,12 @@ class FaustBansuriDSP : public dsp {
 			fRec7[1] = fRec7[0];
 			fRec13[1] = fRec13[0];
 			fRec14[1] = fRec14[0];
-			IOTA = (IOTA + 1);
-			fVec3[1] = fVec3[0];
+			fVec2[1] = fVec2[0];
 			fRec17[1] = fRec17[0];
 			fRec16[1] = fRec16[0];
 			fRec15[2] = fRec15[1];
 			fRec15[1] = fRec15[0];
+			IOTA = (IOTA + 1);
 			fRec18[1] = fRec18[0];
 			for (int j0 = 3; (j0 > 0); j0 = (j0 - 1)) {
 				fRec21[j0] = fRec21[(j0 - 1)];
