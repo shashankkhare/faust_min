@@ -154,7 +154,7 @@ void FaustInstrument::addVoice(dsp* newDSP) {
     mVoiceFreqs.push_back(0.0f);
     mVoiceEnergies.push_back(0.0f);
     mVoiceGateZones.push_back(mVoiceUIs.back()->getParamZone("gate"));
-    mVoiceSilentBlocks.push_back(kSilenceHoldBlocks);
+    mVoiceSilentBlocks.push_back(static_cast<uint8_t>(kSilenceHoldBlocks));
 }
 
 void FaustInstrument::initializeVoices() {
@@ -243,7 +243,7 @@ void FaustInstrument::loadTargetDSP() {
     mIsPolyphonic = (mNumVoices > 1);
     mVoiceEnergies.assign(mNumVoices, 0.0f);
     mVoiceGateZones.clear();
-    mVoiceSilentBlocks.assign(mNumVoices, kSilenceHoldBlocks);
+    mVoiceSilentBlocks.assign(mNumVoices, static_cast<uint8_t>(kSilenceHoldBlocks));
     mRunningPeakEnvelope = 0.0f;
     if (mIsPolyphonic && mVoiceScratchBuffer == nullptr) {
         mVoiceScratchBuffer = new float[InstrumentMapper::MAX_FRAMES_PER_BUFFER * 2];
