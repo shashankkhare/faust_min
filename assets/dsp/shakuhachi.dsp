@@ -2,38 +2,53 @@ declare copyright "Copyright (c) 2026 Shashank Khare, MIT License";
 
 // =============================================================================
 // === PHYSICAL MODEL DESIGN ===
-// Description: Traditional Japanese bamboo flute (Shakuhachi) modeled using a waveguide tube, mouth embouchure position, and breath turbulence.
+// Description: Traditional Japanese bamboo flute (Shakuhachi) using the
+// calibrated precision flute waveguide (fm.lib) for accurate pitch tracking,
+// coupled with airy breath turbulence and warm bamboo tone shaping.
 //
 // Parameters (Controls):
 //   - freq
 //   - velocity
 //   - gate
+//   - gain
+//   - calibration
 //   - pressure
 //   - mouthPosition
+//   - loss
 //   - breath_noise
 // =============================================================================
 import("stdfaust.lib");
+import("fm.lib");
 
-// Shakuhachi physical modeling waveguide with breath turbulence
-f = hslider("freq", 440, 50, 2000, 0.1) : si.smoo;
-velocity = hslider("velocity", 0.8, 0.0, 1.0, 0.01);
+// Frequency & pitch calibration (cents)
+f = hslider("freq", 440, 140, 2000, 0.1) : si.smooth(0.995);
+cal = hslider("calibration", 0.0, -1200.0, 1200.0, 0.01);
+
+// Performance controls
 t = button("gate");
+velocity = hslider("velocity", 0.8, 0.0, 1.0, 0.01);
+gain = hslider("gain", 0.5, 0, 1, 0.01) : si.smooth(0.03);
 
-// Mapped parameters via inverse distance weighting from companion CSV lookup table
-pressureTarget = hslider("pressure", 0.8, 0.0, 1.0, 0.001) : si.smoo;
-mouthPosition  = hslider("mouthPosition", 0.5, 0.0, 1.0, 0.001) : si.smoo;
-breathNoiseTarget = hslider("breath_noise", 0.1, 0.0, 1.0, 0.001) : si.smoo;
+// Physical parameters (mapped via shakuhachi.csv)
+pressure = hslider("pressure", 0.75, 0.0, 1.5, 0.001) : si.smoo;
+mouthPosition = hslider("mouthPosition", 0.18, 0.01, 1.0, 0.001) : si.smoo;
+loss = hslider("loss", 0.025, 0.0, 1.0, 0.001) : si.smoo;
+breathNoiseTarget = hslider("breath_noise", 0.14, 0.0, 1.0, 0.001) : si.smoo;
 
-// Generate breath turbulence noise
-noise = no.noise * breathNoiseTarget;
+// Shakuhachi breath envelope (smooth onset, gentle release)
+attackTime = 0.06;
+rawEnv = en.asr(attackTime, 1.0, 0.06, t);
+breathEnv = rawEnv : si.smooth(0.995);
+releaseEnv = rawEnv : si.smooth(0.995);
 
-// Attack time mapped from velocity (high velocity = 5ms fast attack, low velocity = up to 105ms slow attack)
-attackTime = 0.005 + (1.0 - velocity) * 0.1;
+// Signature shakuhachi airy breath chiff
+breathAir = no.pink_noise
+            : fi.highpass(2, 350.0)
+            : fi.lowpass(2, 2800.0)
+            : *(breathNoiseTarget * 0.25 * breathEnv);
 
-// Combine target pressure and noise turbulence under the trigger gate with dynamic tonguing attack
-pressure = t * (pressureTarget + noise) : min(1.0) : si.smooth(ba.tau2pole(attackTime));
+// Calibrated waveguide core (fm.lib) + subtle warm bamboo rolloff
+fluteCore = fluteModel(f, pressure, breathEnv, mouthPosition, loss, cal, 0.0, 0.45)
+            : fi.lowpass(1, 3200.0);
 
-// Fast 30ms release envelope to cleanly silence the physical model decay
-releaseEnv = t : si.smooth(ba.tau2pole(0.030));
-
-process = pm.fluteModel(pm.f2l(f), mouthPosition, pressure) : *(releaseEnv) : *(0.5);
+process = (fluteCore + breathAir) * releaseEnv * gain * 0.2715782 : max(-1.0) : min(1.0);
