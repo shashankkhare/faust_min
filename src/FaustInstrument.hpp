@@ -68,7 +68,7 @@ public:
 
     // --- Native Automation Glides ---
     void velocityGlide(float targetVelocity, float durationSeconds);
-    void frequencyGlide(float targetFreq, float durationSeconds);
+    void frequencyGlide(float targetFreq, float durationSeconds, bool passThrough = false);
     void gainGlide(float targetGain, float durationSeconds);
 
     // Public concrete accessors
@@ -249,6 +249,9 @@ protected:
     float mFreqGlideTarget;
     long mFreqGlideFramesTotal;
     long mFreqGlideFramesElapsed;
+    bool mFreqGlidePassThrough = false;
+
+    void renderSubBlock(int numFrames, float* buffer);
 
     bool mGainGlideActive;
     float mGainGlideStart;
@@ -262,9 +265,12 @@ protected:
     std::vector<float> mVoiceEnergies;
     std::vector<FAUSTFLOAT*> mVoiceGateZones;
     std::vector<uint8_t> mVoiceSilentBlocks;
+    std::vector<long> mVoiceFramesSinceGateOn;
+    std::vector<uint8_t> mVoiceLowEnergyBlocks;
 
-    static constexpr float kSilenceThreshold = 1e-6f;
+    static constexpr float kSilenceThreshold = 1e-4f; // -80 dBFS (inaudible tail floor)
     static constexpr uint8_t kSilenceHoldBlocks = 10;
+    static constexpr float kAutoGateOffGraceSec = 2.0f;
 
     inline bool isVoiceGateOpen(int voiceIndex) const {
         if (voiceIndex >= 0 && voiceIndex < static_cast<int>(mVoiceGateZones.size()) &&
@@ -282,8 +288,41 @@ protected:
                mVoiceSilentBlocks[voiceIndex] < kSilenceHoldBlocks;
     }
 
-    inline void updateVoiceSilenceState(int voiceIndex) {
+    inline void updateVoiceSilenceState(int voiceIndex, int framesRendered = 0) {
         if (voiceIndex < 0 || voiceIndex >= static_cast<int>(mVoiceSilentBlocks.size())) return;
+
+        // Track elapsed frames since last gate-on and auto-release any voice
+        // that has decayed below kSilenceThreshold for kSilenceHoldBlocks after
+        // the 2-second grace window (universal rule: no DSP may stay silent >2s
+        // while active, see checkdsp.md §5).
+        if (voiceIndex < static_cast<int>(mVoiceFramesSinceGateOn.size()) &&
+            voiceIndex < static_cast<int>(mVoiceLowEnergyBlocks.size())) {
+            if (isVoiceGateOpen(voiceIndex)) {
+                mVoiceFramesSinceGateOn[voiceIndex] += framesRendered;
+                const long graceFrames =
+                    static_cast<long>(kAutoGateOffGraceSec * mSampleRate);
+                if (!mVelGlideActive && !mFreqGlideActive && !mGainGlideActive &&
+                    mVoiceFramesSinceGateOn[voiceIndex] > graceFrames &&
+                    mVoiceEnergies[voiceIndex] < kSilenceThreshold) {
+                    if (mVoiceLowEnergyBlocks[voiceIndex] < kSilenceHoldBlocks) {
+                        mVoiceLowEnergyBlocks[voiceIndex]++;
+                    }
+                    if (mVoiceLowEnergyBlocks[voiceIndex] >= kSilenceHoldBlocks) {
+                        if (voiceIndex < static_cast<int>(mVoiceGateZones.size()) &&
+                            mVoiceGateZones[voiceIndex] != nullptr) {
+                            *mVoiceGateZones[voiceIndex] = 0.0f;
+                        }
+                        if (!mIsPolyphonic) mGateOpen = false;
+                        mVoiceLowEnergyBlocks[voiceIndex] = 0;
+                    }
+                } else {
+                    mVoiceLowEnergyBlocks[voiceIndex] = 0;
+                }
+            } else {
+                mVoiceLowEnergyBlocks[voiceIndex] = 0;
+            }
+        }
+
         if (isVoiceGateOpen(voiceIndex) || mVelGlideActive || mFreqGlideActive || mGainGlideActive ||
             mVoiceEnergies[voiceIndex] >= kSilenceThreshold) {
             mVoiceSilentBlocks[voiceIndex] = 0;

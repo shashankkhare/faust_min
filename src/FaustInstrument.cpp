@@ -155,6 +155,8 @@ void FaustInstrument::addVoice(dsp* newDSP) {
     mVoiceEnergies.push_back(0.0f);
     mVoiceGateZones.push_back(mVoiceUIs.back()->getParamZone("gate"));
     mVoiceSilentBlocks.push_back(static_cast<uint8_t>(kSilenceHoldBlocks));
+    mVoiceFramesSinceGateOn.push_back(0);
+    mVoiceLowEnergyBlocks.push_back(0);
 }
 
 void FaustInstrument::initializeVoices() {
@@ -244,6 +246,8 @@ void FaustInstrument::loadTargetDSP() {
     mVoiceEnergies.assign(mNumVoices, 0.0f);
     mVoiceGateZones.clear();
     mVoiceSilentBlocks.assign(mNumVoices, static_cast<uint8_t>(kSilenceHoldBlocks));
+    mVoiceFramesSinceGateOn.assign(mNumVoices, 0);
+    mVoiceLowEnergyBlocks.assign(mNumVoices, 0);
     mRunningPeakEnvelope = 0.0f;
     if (mIsPolyphonic && mVoiceScratchBuffer == nullptr) {
         mVoiceScratchBuffer = new float[InstrumentMapper::MAX_FRAMES_PER_BUFFER * 2];
@@ -753,16 +757,25 @@ void FaustInstrument::velocityGlide(float targetVelocity, float durationSeconds)
     mVelGlideFramesTotal = static_cast<long>(durationSeconds * mSampleRate);
     mVelGlideFramesElapsed = 0;
     mVelGlideActive = (mVelGlideFramesTotal > 0);
+    if (mVelGlideActive && targetVelocity > 0.0f && !mIsPolyphonic && mGateOpen) {
+        setParamImmediate("gate", 1.0f, 0);
+        if (!mVoiceSilentBlocks.empty()) mVoiceSilentBlocks[0] = 0;
+        if (!mVoiceFramesSinceGateOn.empty()) {
+            mVoiceFramesSinceGateOn[0] = 0;
+            mVoiceLowEnergyBlocks[0] = 0;
+        }
+    }
     if (!mVelGlideActive) {
         setVelocity(targetVelocity);
     }
 }
 
-void FaustInstrument::frequencyGlide(float targetFreq, float durationSeconds) {
+void FaustInstrument::frequencyGlide(float targetFreq, float durationSeconds, bool passThrough) {
     mFreqGlideStart = mFrequency;
     mFreqGlideTarget = targetFreq;
     mFreqGlideFramesTotal = static_cast<long>(durationSeconds * mSampleRate);
     mFreqGlideFramesElapsed = 0;
+    mFreqGlidePassThrough = passThrough;
     mFreqGlideActive = (mFreqGlideFramesTotal > 0);
     if (!mFreqGlideActive) {
         setFrequency(targetFreq);
@@ -849,7 +862,14 @@ void FaustInstrument::noteOn(float freq, float vel, float strikeVal) {
     if (strikeVal >= 0.0f)
         setParamImmediate("strike", strikeVal, v);
 
-    // 4. Finally trigger note on
+    // 4. Finally trigger note on & reset voice sleep/grace counters
+    if (v >= 0 && v < static_cast<int>(mVoiceSilentBlocks.size())) {
+        mVoiceSilentBlocks[v] = 0;
+    }
+    if (v >= 0 && v < static_cast<int>(mVoiceFramesSinceGateOn.size())) {
+        mVoiceFramesSinceGateOn[v] = 0;
+        mVoiceLowEnergyBlocks[v] = 0;
+    }
     setParam("gate", 1.0f, v);
 }
 
@@ -906,17 +926,35 @@ void FaustInstrument::processInternalGlides(int numFrames) {
         mFreqGlideFramesElapsed += numFrames;
         if (mFreqGlideFramesElapsed >= mFreqGlideFramesTotal) {
             mFreqGlideActive = false;
-            setFrequencyImmediate(mFreqGlideTarget);
-            setParamImmediate("glide", mDSPGlideParam, -1);
+            mFrequency = applyFreqNudge(mFreqGlideTarget);
+            setParamImmediate("freq", mFrequency, -1);
+            if (isLegato()) applyDynamicLUTParams(mFrequency, mVelocity, -1);
+            applyCalibration(mFrequency, -1);
+            if (!mFreqGlidePassThrough) {
+                setParamImmediate("glide", mDSPGlideParam, -1);
+            }
             if (mEnableDiagLogging) {
                 mDiagLogs.push_back({mElapsedFrames + numFrames, mFreqGlideTarget, mAmplitude, mDSPGlideParam, 0.0f});
             }
         } else {
             float progress = static_cast<float>(mFreqGlideFramesElapsed) / mFreqGlideFramesTotal;
-            // Apply S-Curve (Cosine Interpolation) for natural human biomechanics
-            float s_progress = 0.5f * (1.0f - std::cos(progress * M_PI));
-            float currentFreq = mFreqGlideStart + (mFreqGlideTarget - mFreqGlideStart) * s_progress;
-            setFrequencyImmediate(currentFreq);
+            float curve = progress;
+            if (!mFreqGlidePassThrough) {
+                // Duration-adaptive curve: fast glides (<0.18s) use ease-out;
+                // slow expressive meends (>=0.35s) blend into sigmoidal S-curve.
+                float durSec = static_cast<float>(mFreqGlideFramesTotal) / std::max(1.0f, mSampleRate);
+                float slowBlend = std::clamp((durSec - 0.18f) / (0.35f - 0.18f), 0.0f, 1.0f);
+                float easeOut = 1.0f - std::pow(1.0f - progress, 2.0f);
+                float sCurve = 0.5f * (1.0f - std::cos(progress * static_cast<float>(M_PI)));
+                curve = easeOut * (1.0f - slowBlend) + sCurve * slowBlend;
+            }
+            float currentFreq = (mFreqGlideStart > 0.0f && mFreqGlideTarget > 0.0f)
+                ? mFreqGlideStart * std::pow(mFreqGlideTarget / mFreqGlideStart, curve)
+                : mFreqGlideStart + (mFreqGlideTarget - mFreqGlideStart) * curve;
+            mFrequency = applyFreqNudge(currentFreq);
+            setParamImmediate("freq", mFrequency, -1);
+            if (isLegato()) applyDynamicLUTParams(mFrequency, mVelocity, -1);
+            applyCalibration(mFrequency, -1);
             if (mEnableDiagLogging && (mFreqGlideFramesElapsed % 4096 < numFrames)) {
                 mDiagLogs.push_back({mElapsedFrames + numFrames, currentFreq, mAmplitude, 0.0f, 0.0f});
             }
@@ -937,7 +975,7 @@ void FaustInstrument::processInternalGlides(int numFrames) {
         }
     }
 
-    if (mLUTActive)
+    if (mLUTActive && (!mFreqGlideActive || isLegato()))
         applyDynamicLUTParams(mFrequency, mVelocity, -1);
 }
 
@@ -970,6 +1008,24 @@ void FaustInstrument::render(int numFrames, float* buffer) {
     }
     mEventQueue.clear();
 
+    // When a continuous pitch/velocity/gain glide is active, subdivide rendering
+    // into 16-sample (0.33 ms @ 48kHz) sub-blocks so waveguide delay lines and
+    // DSPs without internal smoothing glide continuously without 40ms stairsteps.
+    if ((mFreqGlideActive || mVelGlideActive || mGainGlideActive) && numFrames > 16) {
+        constexpr int kGlideSubBlock = 16;
+        int offset = 0;
+        while (offset < numFrames) {
+            int sub = std::min(kGlideSubBlock, numFrames - offset);
+            renderSubBlock(sub, buffer + offset * 2);
+            offset += sub;
+        }
+        return;
+    }
+
+    renderSubBlock(numFrames, buffer);
+}
+
+void FaustInstrument::renderSubBlock(int numFrames, float* buffer) {
     processInternalGlides(numFrames);
 
     for (int i = 0; i < numFrames * 2; ++i) buffer[i] = 0.0f;
@@ -1122,7 +1178,7 @@ void FaustInstrument::processRealtimeStream(float* buffer, int numFrames) {
                 }
                 updateVoiceEnergyInline(0, outputs[0], outputs[1], remaining);
             }
-            updateVoiceSilenceState(0);
+            updateVoiceSilenceState(0, remaining);
 
             if (mGateOpen) {
                 long prevElapsed = mElapsedFrames;
@@ -1171,6 +1227,17 @@ void FaustInstrument::processRealtimeStream(float* buffer, int numFrames) {
     }
 
     // --- POLYPHONIC PATH ---
+    if (mEventQueue.empty()) {
+        bool anyActive = false;
+        for (int v = 0; v < mNumVoices; ++v) {
+            if (isVoiceActive(v)) { anyActive = true; break; }
+        }
+        if (!anyActive) {
+            mAgcEnvelope = 1.0f;
+            return;
+        }
+    }
+
     int framesPerSubBlock = 1;
     int framesProcessed = 0;
     int nOuts = mVoices[0]->getNumOutputs();
@@ -1183,6 +1250,9 @@ void FaustInstrument::processRealtimeStream(float* buffer, int numFrames) {
             float* chunkBuffer = buffer + (framesProcessed * 2);
 
             for (int v = 0; v < mNumVoices; ++v) {
+                if (!isVoiceActive(v) && ev.voiceIndex != v && ev.voiceIndex != -1) {
+                    continue;
+                }
                 FAUSTFLOAT* outputs[2] = { mRenderBuffer, mRenderBuffer + framesPerSubBlock };
                 mVoices[v]->compute(framesPerSubBlock, nullptr, outputs);
 
@@ -1252,11 +1322,13 @@ void FaustInstrument::processRealtimeStream(float* buffer, int numFrames) {
                 }
                 updateVoiceEnergyInline(v, outputs[0], outputs[1], remaining);
             }
-            updateVoiceSilenceState(v);
+            updateVoiceSilenceState(v, remaining);
         }
 
         if (anyVoiceRendered) {
             normalizeBuffer(chunkBuffer, remaining);
+        } else {
+            mAgcEnvelope = 1.0f;
         }
 
         if (mGateOpen) {

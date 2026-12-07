@@ -158,6 +158,7 @@ private:
 
     void startWorkers();
     void stopWorkers();
+    void waitForWorkersIdle();
     void workerLoop(int workerID);
 
 #if defined(__ANDROID__)

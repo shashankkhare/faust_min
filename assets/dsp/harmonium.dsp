@@ -26,7 +26,7 @@ reed_octaves = hslider("reed_octaves", 1.0, 0.0, 2.0, 0.1); // Blend between: 0 
 // Ensure the base inflow is high enough that reservoir pressure never drops to zero!
 min_inflow = 0.5; 
 pump_lfo = (os.osc(0.6) * 0.5 + 0.5); // Maps to 0.0 to 1.0
-target_inflow = pressure * (min_inflow + pump_lfo * (1.0 - min_inflow));
+target_inflow = pressure * (min_inflow + pump_lfo * (1.0 - min_inflow)) * 1.10;
 
 // Valve drainage: More open keys = faster pressure drop
 valve_aperture = gate * velocity;
@@ -37,7 +37,7 @@ reservoir_pressure = target_inflow : + ~ (*(0.9997 - active_drainage) : max(0.0)
 
 // --- Key Valve Modulation ---
 // We use ASR for the 200ms acoustic release so the note rings out smoothly.
-attack_sec = 0.02; 
+attack_sec = 0.018; 
 release_sec = 0.20; 
 key_envelope = en.asr(attack_sec, 1.0, release_sec, gate);
 

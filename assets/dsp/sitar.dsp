@@ -46,11 +46,19 @@ vibrato = hslider("vibrato [style:check]", 0, 0, 1, 1);
 vibrato_depth = hslider("vibrato_depth", 0.01, 0, 0.5, 0.001);
 vibrato_rate = hslider("vibrato_rate", 4.0, 1, 10, 0.1);
 
-vibrato_signal = os.osc(vibrato_rate) * vibrato_depth * vibrato;
-melody_freq = freq * (1.0 + vibrato_signal);
-
 // --- Edge-Triggered Master Pluck ---
 trig = gate > gate';
+
+// Sample-level frequency smoother that snaps immediately on pluck (trig)
+// and glides silky-smoothly between notes without waveguide step bumps (same as sarod.dsp)
+smooth_reset(c, t, x) = loop ~ _
+with {
+    loop(y1) = ba.if(t, x, x * (1.0 - c) + y1 * c);
+};
+
+vibrato_signal = os.osc(vibrato_rate) * vibrato_depth * vibrato;
+smooth_freq = freq : smooth_reset(0.999, trig);
+melody_freq = smooth_freq * (1.0 + vibrato_signal);
 
 // FIXED MASTER EXCITATION: Replaced dual independent blocks with one single unified physical pluck engine.
 // Both melody and chikari strings now share the exact same raw transient tracking window synchronously.
@@ -95,10 +103,12 @@ chikariLoop = ( sitar_string(chikari_freq1, 1.8, jivari * 0.7, 0.35, chikari_tri
 played_strings = melody_output + chikariLoop;
 
 // --- INSTANCE 4, 5 & 6: Sympathetic Taraf Strings ---
+// Latch taraf tuning on pluck so sympathetic strings hold fixed pitch during a meend
 symp_trigger = pluck_env : si.smoo;
+taraf_freq = ba.latch(trig, freq);
 
 symp_string(multiplier, hz_offset) = sitar_string(t_freq, sustain_knob * 1.5, jivari * 0.45, 0.35, symp_trigger, played_strings, cal)
-with {     t_freq = max((freq * multiplier) + (hz_offset * symp_drift_hz), 40.0); };
+with {     t_freq = max((taraf_freq * multiplier) + (hz_offset * symp_drift_hz), 40.0); };
 
 symp_strings_ks = ( symp_string(1.5,  0.6)  
                   + symp_string(2.0, -0.4)  

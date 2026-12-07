@@ -560,12 +560,21 @@ void FaustMixer::workerLoop(int workerID) {
             }
         }
 
-        // --- Only the worker that finished the last task wakes the main audio thread ---
+        // --- Only the worker that finished the last task wakes the main audio thread & any teardown waiters ---
         if (notifyMain) {
             std::lock_guard<std::mutex> lk(mWorkMutex);
-            mMainCV.notify_one();
+            mMainCV.notify_all();
         }
     }
+}
+
+void FaustMixer::waitForWorkersIdle() {
+    if (!mWorkerRunning.load(std::memory_order_acquire)) return;
+    std::unique_lock<std::mutex> lk(mWorkMutex);
+    mMainCV.wait(lk, [this]() {
+        return mPendingTasks.load(std::memory_order_acquire) == 0 ||
+               !mWorkerRunning.load(std::memory_order_acquire);
+    });
 }
 
 int FaustMixer::addTrack(float initialWeight, const std::string& name) {
@@ -601,17 +610,20 @@ int FaustMixer::getTrackIdByName(const std::string& name) {
 }
 
 void FaustMixer::removeTrack(int trackID) {
-    std::lock_guard<std::recursive_mutex> lock(mRegistryMutex);
-    mTracks.erase(trackID);
-    for (auto it = mTrackNameToID.begin(); it != mTrackNameToID.end(); ) {
-        if (it->second == trackID) {
-            it = mTrackNameToID.erase(it);
-        } else {
-            ++it;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mRegistryMutex);
+        mTracks.erase(trackID);
+        for (auto it = mTrackNameToID.begin(); it != mTrackNameToID.end(); ) {
+            if (it->second == trackID) {
+                it = mTrackNameToID.erase(it);
+            } else {
+                ++it;
+            }
         }
+        recalculateWeights();
+        FM_LOGI("[Mixer] Removed Track ID: %d", trackID);
     }
-    recalculateWeights();
-    FM_LOGI("[Mixer] Removed Track ID: %d", trackID);
+    waitForWorkersIdle();
 }
 
 void FaustMixer::addInstrumentToTrack(int trackID, FaustInstrument* inst, float instWeight) {
@@ -627,13 +639,16 @@ void FaustMixer::addInstrumentToTrack(int trackID, FaustInstrument* inst, float 
 
 void FaustMixer::removeInstrumentFromTrack(int trackID, FaustInstrument* inst) {
     if (!inst) return;
-    std::lock_guard<std::recursive_mutex> lock(mRegistryMutex);
-    if (mTracks.count(trackID) && mTracks[trackID]->getType() == TrackType::INSTRUMENT) {
-        auto* insts = static_cast<std::vector<TrackInstrument>*>(mTracks[trackID]->getSource());
-        insts->erase(std::remove_if(insts->begin(), insts->end(),
-            [inst](const TrackInstrument& ti) { return ti.instrument == inst; }), insts->end());
-        recalculateWeights();
+    {
+        std::lock_guard<std::recursive_mutex> lock(mRegistryMutex);
+        if (mTracks.count(trackID) && mTracks[trackID]->getType() == TrackType::INSTRUMENT) {
+            auto* insts = static_cast<std::vector<TrackInstrument>*>(mTracks[trackID]->getSource());
+            insts->erase(std::remove_if(insts->begin(), insts->end(),
+                [inst](const TrackInstrument& ti) { return ti.instrument == inst; }), insts->end());
+            recalculateWeights();
+        }
     }
+    waitForWorkersIdle();
 }
 
 void FaustMixer::addSequenceToTrack(int trackID, UMLSequence* seq) {
@@ -652,20 +667,26 @@ void FaustMixer::addSequenceToTrack(int trackID, UMLSequence* seq) {
 
 void FaustMixer::removeSequenceFromTrack(int trackID, UMLSequence* seq) {
     if (!seq) return;
-    std::lock_guard<std::recursive_mutex> lock(mRegistryMutex);
-    auto it = mTracks.find(trackID);
-    if (it != mTracks.end() && it->second && it->second->getType() == TrackType::INSTRUMENT) {
-        auto* itrack = static_cast<InstrumentTrack*>(it->second.get());
-        itrack->sequences.erase(std::remove(itrack->sequences.begin(), itrack->sequences.end(), seq), itrack->sequences.end());
-        recalculateWeights();
+    {
+        std::lock_guard<std::recursive_mutex> lock(mRegistryMutex);
+        auto it = mTracks.find(trackID);
+        if (it != mTracks.end() && it->second && it->second->getType() == TrackType::INSTRUMENT) {
+            auto* itrack = static_cast<InstrumentTrack*>(it->second.get());
+            itrack->sequences.erase(std::remove(itrack->sequences.begin(), itrack->sequences.end(), seq), itrack->sequences.end());
+            recalculateWeights();
+        }
     }
+    waitForWorkersIdle();
 }
 
 void FaustMixer::clearAll() {
-    std::lock_guard<std::recursive_mutex> lock(mRegistryMutex);
-    mTracks.clear();
-    mTrackNameToID.clear();
-    mNextTrackID = 1;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mRegistryMutex);
+        mTracks.clear();
+        mTrackNameToID.clear();
+        mNextTrackID = 1;
+    }
+    waitForWorkersIdle();
 }
 
 void FaustMixer::setTrackEnvelope(int trackID, const float* times, const float* values, const uint8_t* interpTypes, int numPoints) {

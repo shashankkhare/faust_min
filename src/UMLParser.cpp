@@ -745,13 +745,14 @@ void UMLParser::handlePitchedToken(const TokenItem& ti, float velocityScalar, lo
                 float tFreq = (float)getFrequency(tNote, notation, baseFreq, instrument);
                 float tVel = (float)tokenItemsArray[targetIdx].controlParam / 9.0f;
                 
-                // FreqGlide: ramp pitch to next note
+                // FreqGlide: ramp pitch to next note (strikeVal=1 marks chained pass-through swara)
                 {
                     UMLEvent fg;
                     fg.sampleOffset = triggerOffset;
                     fg.type = UMLEventType::FreqGlide;
                     fg.targetFrequency = tFreq;
                     fg.durationSamples = (sampleOffset + durationSamples) - triggerOffset;
+                    fg.strikeVal = tokenItemsArray[targetIdx].hasGlideOp ? 1.0f : 0.0f;
                     outEvents.push_back(fg);
                 }
                 // VelGlide: ramp amplitude to next note
@@ -791,14 +792,13 @@ void UMLParser::handlePitchedToken(const TokenItem& ti, float velocityScalar, lo
                        
     bool isEndOfSequence = (nextTokenIndex >= tokenItemsArray.size());
 
+    int instId = InstrumentMapper::getIDFromName(instrument);
     bool shouldBypassNoteOff = false;
-    if (notes.size() > 1) {
-        shouldBypassNoteOff = true; // Polyphonic chords act as fire-and-forget
-    } else if (InstrumentMapper::isPolyphonic(InstrumentMapper::getIDFromName(instrument))) {
-        shouldBypassNoteOff = true; // Polyphonic/drone instruments: never schedule NoteOff between strikes
+    if (InstrumentMapper::isPolyphonic(instId)) {
+        shouldBypassNoteOff = true; // Plucked/drone instruments: never schedule NoteOff between strikes
     } else if (ti.rawStr.find('%') != std::string::npos || nextIsNoop) {
         shouldBypassNoteOff = true; // Always bypass for NOOP/Chikari
-    } else if (nextIsNote && InstrumentMapper::isLegato(InstrumentMapper::getIDFromName(instrument))) {
+    } else if (notes.size() == 1 && nextIsNote && InstrumentMapper::isLegato(instId)) {
         shouldBypassNoteOff = true; // Legato sustained instruments connect notes without gate re-articulation
     }
 
@@ -830,9 +830,13 @@ void UMLParser::handlePitchedToken(const TokenItem& ti, float velocityScalar, lo
         offEv.sampleOffset = offOffset;
         offEv.type = UMLEventType::NoteOff;
         
-        // Ensure automatic note-offs explicitly target this specific frequency
-        std::string targetNote = notes[0]; // notes is already defined above
-        offEv.frequency = static_cast<float>(getFrequency(targetNote, notation, baseFreq, instrument));
+        if (notes.size() > 1) {
+            offEv.frequency = -1.0f; // Stop all voices of a pipe-separated chord on gate-sustained instruments
+        } else {
+            // Ensure automatic note-offs explicitly target this specific frequency
+            std::string targetNote = notes[0];
+            offEv.frequency = static_cast<float>(getFrequency(targetNote, notation, baseFreq, instrument));
+        }
 
         outEvents.push_back(offEv);
     }

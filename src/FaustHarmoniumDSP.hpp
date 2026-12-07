@@ -193,7 +193,7 @@ class FaustHarmoniumDSP : public dsp {
 		fConst4 = (0.349999994f / (fConst1 * fConst3));
 		fConst5 = (0.0f - fConst4);
 		fConst6 = (0.600000024f / fConst0);
-		fConst7 = (1.0f / std::max<float>(1.0f, (0.0199999996f * fConst0)));
+		fConst7 = (1.0f / std::max<float>(1.0f, (0.0179999992f * fConst0)));
 		fConst8 = (1.0f / std::max<float>(1.0f, (0.200000003f * fConst0)));
 		fConst9 = (1.0f / fConst0);
 		fConst10 = (6.5f / fConst0);
@@ -314,7 +314,7 @@ class FaustHarmoniumDSP : public dsp {
 		float fSlow1 = float(fHslider1);
 		float fSlow2 = float(fButton0);
 		float fSlow3 = (0.99970001f - (0.0799999982f * (fSlow2 * fSlow1)));
-		float fSlow4 = float(fHslider2);
+		float fSlow4 = (1.10000002f * float(fHslider2));
 		int iSlow5 = (fSlow2 == 0.0f);
 		float fSlow6 = float(fHslider3);
 		float fSlow7 = (0.0120000001f * (float(fHslider4) * fSlow1));

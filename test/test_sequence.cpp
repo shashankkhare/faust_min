@@ -29,6 +29,8 @@
 #include <sys/resource.h>
 #include <sys/time.h>
 #include <fstream>
+#include <sstream>
+#include <filesystem>
 #include "../src/SequenceOrchestrator.hpp"
 #include "../src/FaustMixer.hpp"
 #include "../src/UMLParser.hpp"
@@ -211,6 +213,176 @@ void playSequenceGroup(FaustMixer& mixer, SequenceOrchestrator& orch, SequenceGr
     std::cout << "=== Finished Sequence: " << group.name << " ===\n" << std::endl;
 }
 
+struct WorkSongEntry {
+    std::string category;
+    std::string stem;
+    std::string usqPath;
+    std::string trkPath;
+};
+
+static std::string readFileText(const std::string& path) {
+    std::ifstream f(path);
+    if (!f.is_open()) return "";
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+static std::string trimLine(std::string s) {
+    auto a = s.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos) return "";
+    auto b = s.find_last_not_of(" \t\r\n");
+    return s.substr(a, b - a + 1);
+}
+
+static std::vector<std::string> splitUsqBlocks(const std::string& usqText) {
+    std::vector<std::string> blocks;
+    std::istringstream iss(usqText);
+    std::string line, current;
+    bool hasHeader = false;
+    while (std::getline(iss, line)) {
+        std::string t = trimLine(line);
+        std::string tl = t;
+        std::transform(tl.begin(), tl.end(), tl.begin(), ::tolower);
+        if (tl.rfind("name:", 0) == 0 && hasHeader) {
+            blocks.push_back(current);
+            current.clear();
+        }
+        if (tl.rfind("name:", 0) == 0 || tl.rfind("instrument:", 0) == 0) {
+            hasHeader = true;
+        }
+        current += line + "\n";
+    }
+    if (!trimLine(current).empty()) blocks.push_back(current);
+    return blocks;
+}
+
+static std::string extractHeaderField(const std::string& block, const std::string& keyLower) {
+    std::istringstream iss(block);
+    std::string line;
+    while (std::getline(iss, line)) {
+        std::string t = trimLine(line);
+        std::string tl = t;
+        std::transform(tl.begin(), tl.end(), tl.begin(), ::tolower);
+        if (tl.rfind(keyLower + ":", 0) == 0) {
+            return trimLine(t.substr(keyLower.size() + 1));
+        }
+    }
+    return "";
+}
+
+static std::vector<WorkSongEntry> discoverWorkSongs() {
+    namespace fs = std::filesystem;
+    std::vector<WorkSongEntry> out;
+    std::vector<std::string> roots = {
+        "../slumber/assets/songs",
+        "../../slumber/assets/songs",
+        "./assets/songs"
+    };
+    std::string root;
+    for (const auto& r : roots) {
+        if (fs::exists(r) && fs::is_directory(r)) {
+            root = r;
+            break;
+        }
+    }
+    if (root.empty()) return out;
+
+    for (const auto& catEntry : fs::directory_iterator(root)) {
+        if (!catEntry.is_directory()) continue;
+        std::string category = catEntry.path().filename().string();
+        for (const auto& fileEntry : fs::directory_iterator(catEntry.path())) {
+            if (!fileEntry.is_regular_file()) continue;
+            if (fileEntry.path().extension() != ".usq") continue;
+            std::string stem = fileEntry.path().stem().string();
+            fs::path trkCandidate = fileEntry.path();
+            trkCandidate.replace_extension(".trk");
+            out.push_back({
+                category,
+                stem,
+                fileEntry.path().string(),
+                fs::exists(trkCandidate) ? trkCandidate.string() : ""
+            });
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const WorkSongEntry& a, const WorkSongEntry& b) {
+        if (a.category != b.category) return a.category < b.category;
+        return a.stem < b.stem;
+    });
+    return out;
+}
+
+static void playWorkSong(FaustMixer& mixer, SequenceOrchestrator& orch, const WorkSongEntry& song, int durationSeconds) {
+    std::cout << "\n=== Starting WorkScreen Song: [" << song.category << "] " << song.stem << " ===" << std::endl;
+    std::string usqText = readFileText(song.usqPath);
+    auto blocks = splitUsqBlocks(usqText);
+    if (blocks.empty()) {
+        std::cout << "No blocks found in " << song.usqPath << std::endl;
+        return;
+    }
+
+    orch.setPreRenderMode(false);
+    orch.setSongLooping(false);
+
+    std::vector<std::string> batchNames;
+    std::vector<std::shared_ptr<UMLSequence>> seqRefs;
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        std::string seqName = extractHeaderField(blocks[i], "name");
+        if (seqName.empty()) seqName = "work_" + std::to_string(i);
+        auto seq = std::make_shared<UMLSequence>(seqName, -1, blocks[i]);
+        orch.addSequence(seqName, seq);
+        batchNames.push_back(seqName);
+        seqRefs.push_back(seq);
+    }
+
+    std::vector<int> ownedTracks;
+    if (!song.trkPath.empty()) {
+        std::string trkText = readFileText(song.trkPath);
+        orch.loadTrackFromString(trkText);
+        for (const char* tn : {"melodic", "background", "percussion", "ambient"}) {
+            int tid = mixer.getTrackIdByName(tn);
+            if (tid != -1) ownedTracks.push_back(tid);
+        }
+    } else {
+        int tMel = mixer.addTrack(0.4f);
+        ownedTracks.push_back(tMel);
+        for (auto& s : seqRefs) {
+            if (s->getFaustInstrument()) mixer.addInstrumentToTrack(tMel, s->getFaustInstrument(), 1.0f);
+        }
+    }
+
+    long maxSamples = 0;
+    for (auto& s : seqRefs) {
+        s->loop = false;
+        if (s->totalDurationSamples > maxSamples) maxSamples = s->totalDurationSamples;
+    }
+
+    orch.playSequences(batchNames);
+
+    int elapsedMs = 0;
+    int songDurationSec = static_cast<int>((maxSamples + 47999) / 48000);
+    int limitMs = durationSeconds > 0 ? durationSeconds * 1000 : (songDurationSec + 2) * 1000;
+    std::cout << "[Playback] Song length ~" << songDurationSec << "s — playing "
+              << (durationSeconds > 0 ? std::to_string(durationSeconds) + "s" : "until PLAY_END") << "..." << std::endl;
+    bool finished = false;
+    while (!gStopPlayback && !finished) {
+        const char* ev;
+        while ((ev = orch.pollFinished()) != nullptr) {
+            if (std::string(ev) == "PLAY_END") { finished = true; break; }
+        }
+        if (finished) break;
+        if (limitMs > 0 && elapsedMs >= limitMs) break;
+        usleep(100000);
+        elapsedMs += 100;
+    }
+
+    orch.stop();
+    orch.clearSequences();
+    for (int tid : ownedTracks) mixer.removeTrack(tid);
+    seqRefs.clear();
+    std::cout << "=== Finished WorkScreen Song: " << song.stem << " ===\n" << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     std::cout << "--- Standalone Multi-Style Sequence Validation Runner ---" << std::endl;
 
@@ -251,6 +423,8 @@ int main(int argc, char* argv[]) {
     // Command-line or interactive selection
     int selection = -1;
     int timeoutSec = -1;
+    std::string filterSong;
+    auto workSongs = discoverWorkSongs();
 
     for (int i = 1; i < argc; ++i) {
         std::string arg(argv[i]);
@@ -258,8 +432,23 @@ int main(int argc, char* argv[]) {
             timeoutSec = std::stoi(argv[++i]);
         } else if (arg == "-s" && i + 1 < argc) {
             selection = std::stoi(argv[++i]);
+        } else if (arg == "-f" && i + 1 < argc) {
+            filterSong = argv[++i];
         } else if (selection == -1) {
-            try { selection = std::stoi(arg); } catch (...) {}
+            try { selection = std::stoi(arg); } catch (...) { filterSong = arg; }
+        }
+    }
+
+    if (!filterSong.empty()) {
+        std::string fl = filterSong;
+        std::transform(fl.begin(), fl.end(), fl.begin(), ::tolower);
+        for (size_t i = 0; i < workSongs.size(); ++i) {
+            std::string sl = workSongs[i].stem + " " + workSongs[i].category;
+            std::transform(sl.begin(), sl.end(), sl.begin(), ::tolower);
+            if (sl.find(fl) != std::string::npos) {
+                selection = 17 + static_cast<int>(i);
+                break;
+            }
         }
     }
 
@@ -280,7 +469,15 @@ int main(int argc, char* argv[]) {
             std::cout << " 12. Last of the Mohicans — Promontory & Elk Hunt (Panflute, NAF, Rainmaker, Dhol)" << std::endl;
             std::cout << " 13. Vivaldi Spring Ensemble (20 Instruments Load Test)" << std::endl;
             std::cout << " 14. Traditional Chinese Ensemble — High Mountain & Flowing Water (Guzheng, Erhu, Dizi, Dagu, ChouGong)" << std::endl;
-            std::cout << ">>> Enter selection (1-14): ";
+            std::cout << " 15. Harmonium Solo — Raag Yaman (Sustained, Chords & Fast Taans)" << std::endl;
+            std::cout << " 16. Sitar Fast Avroh — Plucked vs Ghaseet/Meend Sweep & Chained Krintan" << std::endl;
+            if (!workSongs.empty()) {
+                std::cout << "\n --- WorkScreen Songs (" << workSongs.size() << ") ---" << std::endl;
+                for (size_t i = 0; i < workSongs.size(); ++i) {
+                    std::cout << " " << (17 + i) << ". [" << workSongs[i].category << "] " << workSongs[i].stem << std::endl;
+                }
+            }
+            std::cout << ">>> Enter selection (1-" << (16 + workSongs.size()) << "): ";
             if (!(std::cin >> selection)) {
                 break;
             }
@@ -1424,11 +1621,62 @@ int main(int argc, char* argv[]) {
             group.percussionTrackWeight = 0.70f;
             group.backgroundTrackWeight = 0.85f;
             duration = -1;
+        } else if (selection == 15) {
+            group.name = "Harmonium Solo — Raag Yaman (Sustained, Chords & Fast Taans)";
+            std::string umlHarmoniumSolo =
+                "grid: 4\n"
+                "bpm: 95\n"
+                "basefreq: 220.0\n"
+                "instrument: harmonium\n"
+                "notation: Hindustani\n"
+                "\n"
+                "// Slow sustained phrases\n"
+                "7Sa..._ 7Re..._ 7Ga..._ 7M2..._ 7Pa..._ 7Dha..._ 7Ni..._ 8Sa*2..._\n"
+                "// Warm chords\n"
+                "6Sa,6Ga,6Pa..._ 6Re,6M2,6Dha..._ 6Ga,6Pa,6Ni..._ 6Sa,6Ga,6Pa..._\n"
+                "// Medium 8th-note phrases\n"
+                "7Ni. 7Re. 7Ga. 7M2. 7Pa. 7Dha. 7Ni. 8Sa*2. 7Ni. 7Dha. 7Pa. 7M2. 7Ga. 7Re. 7Sa._\n"
+                "// Fast 16th-note taans (testing fast pressure response)\n"
+                "8Sa 7Re 8Ga 7M2 8Pa 7Dha 8Ni 8Sa*2 8Ni 7Dha 8Pa 7M2 8Ga 7Re 8Sa _ "
+                "7Ga 7M2 8Pa 7Dha 8Ni 8Sa*2 8Re*2 8Sa*2 8Ni 7Dha 8Pa 7M2 8Ga 7Re 8Sa..._\n";
+
+            group.sequences.push_back({"HarmoniumSolo", std::make_shared<UMLSequence>("HarmoniumSolo", 54, umlHarmoniumSolo)});
+            group.melodyTrackWeight = 1.0f;
+            group.percussionTrackWeight = 0.0f;
+            group.backgroundTrackWeight = 0.0f;
+            duration = 28;
+        } else if (selection == 16) {
+            group.name = "Sitar Fast Avroh — Chained Gayaki-Ang Meend & Krintan";
+            std::string umlSitarAvroh =
+                "grid: 4\n"
+                "bpm: 105\n"
+                "basefreq: 130.81\n"
+                "instrument: sitar\n"
+                "notation: Hindustani\n"
+                "vibrato_depth: 0.014\n"
+                "vibrato_rate: 4.5\n"
+                "\n"
+                "// 1. Chained 3-note descent (Sa*4->Dha*2->Pa*2 on one pluck) + Da-Ra finish\n"
+                "6Sa*2 6Ga*2 6Ma*2 6Pa*2 6Dha*2 6Ni*2 7Sa*4^ 6Dha*2^ 6Pa*2 6Ma*2 6Ga*2 6Re*2 6Sa*2~... _...\n"
+                "// 2. Double chained avroh (Sa*4->ni*2->Dha*2 + Pa*2->Ma*2->Ga*2->Sa*2)\n"
+                "6Sa*2 6Ga*2 6Ma*2 6Pa*2 6Dha*2 6Ni*2 7Sa*4^ 6ni*2^ 6Dha*2. 6Pa*2^ 6Ma*2^ 6Ga*2^ 6Sa*2~... _...\n"
+                "// 3. Vilayat Khan style: crisp aroh -> chained 4-note release (ni*2->Dha*2->Pa*2->Ma*2)\n"
+                "6Ga*2 6Ma*2 6Pa*2 6Dha*2 6Ni*2 7Sa*4 6ni*2^ 6Dha*2^ 6Pa*2^ 6Ma*2. 6Ga*2^ 6Re*2 6Sa*2~... _...\n"
+                "// 4. Tihai with chained Gayaki pull (Dha*2->Pa*2->Ga*2) x3 to Sam\n"
+                "6Dha*2^ 6Pa*2^ 6Ga*2 6Re*2 6Sa*2 _ 6Dha*2^ 6Pa*2^ 6Ga*2 6Re*2 6Sa*2 _ 6Dha*2^ 6Pa*2^ 6Ga*2 6Re*2 7Sa*2~..... _..\n";
+
+            group.sequences.push_back({"SitarAvroh", std::make_shared<UMLSequence>("SitarAvroh", 9, umlSitarAvroh)});
+            group.melodyTrackWeight = 1.0f;
+            group.percussionTrackWeight = 0.0f;
+            group.backgroundTrackWeight = 0.0f;
+            duration = 22;
+        } else if (selection >= 17 && static_cast<size_t>(selection - 17) < workSongs.size()) {
+            playWorkSong(mixer, orch, workSongs[selection - 17], timeoutSec);
         } else {
             std::cout << "Invalid selection. Please try again." << std::endl;
         }
 
-        if (selection >= 1 && selection <= 14 && selection != 9) {
+        if (selection >= 1 && selection <= 16 && selection != 9) {
             if (timeoutSec > 0) duration = timeoutSec;
             playSequenceGroup(mixer, orch, group, duration);
         }

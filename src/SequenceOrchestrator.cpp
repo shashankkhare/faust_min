@@ -1192,7 +1192,7 @@ void SequenceOrchestrator::advanceSequence(std::shared_ptr<ActiveSequence> seqWr
                 } else if (ev.type == UMLEventType::FreqGlide) {
                     if (inst) {
                         float durSec = static_cast<float>(ev.durationSamples) / inst->getSampleRate();
-                        if (ev.targetFrequency > 0.0f) inst->frequencyGlide(ev.targetFrequency, durSec);
+                        if (ev.targetFrequency > 0.0f) inst->frequencyGlide(ev.targetFrequency, durSec, ev.strikeVal > 0.5f);
                     }
                 } else if (ev.type == UMLEventType::VelGlide) {
                     if (inst) {

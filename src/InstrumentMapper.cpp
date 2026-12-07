@@ -197,7 +197,10 @@ int InstrumentMapper::getPolyphonyVoices(int id) {
 }
 
 bool InstrumentMapper::isPolyphonic(int id) {
-    // Polyphonic/drone instruments suppress note-off between consecutive strikes
+    // Plucked/struck polyphonic/drone instruments that suppress note-off between
+    // consecutive strikes (self-decaying strings). Gate-sustained polyphonic
+    // instruments like Piano (12) and Harmonium (54) MUST return false here so
+    // each note receives its scheduled NoteOff instead of holding voices open.
     switch (id) {
         case 11: return true; // Tanpura — drone, 4 voices
         case 21: return true; // Acoustic Guitar
@@ -205,7 +208,6 @@ bool InstrumentMapper::isPolyphonic(int id) {
         case 39: return true; // Guzheng
         case 44: return true; // Sarod — drone, let strings ring into next pluck
         case 45: return true; // Santoor — 100-string dulcimer, courses ring across bridges
-        case 54: return true; // Harmonium — polyphonic/drone behaviour
         default: return false;
     }
 }
