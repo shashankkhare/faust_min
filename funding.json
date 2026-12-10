@@ -56,11 +56,11 @@
     ],
     "plans": [
       {
-        "guid": "dsp-instruments-100",
+        "guid": "dsp-instruments-40",
         "status": "active",
-        "name": "100 Fine-Tuned Physical Modeling DSP Instruments",
-        "description": "Design, acoustic calibration, gain-LUT profiling, and perceptual QA for 100 fine-tuned physical modeling DSP instruments across global musical traditions (~50 hours per instrument x 100 instruments = 5,000 hours at $25/hr).",
-        "amount": 125000,
+        "name": "40 Fine-Tuned Physical Modeling DSP Instruments (60 -> 100 Total)",
+        "description": "Design, acoustic calibration, gain-LUT profiling, and perceptual QA for 40 additional fine-tuned physical modeling DSP instruments to reach 100 total instruments across global musical traditions (~50 hours per instrument x 40 instruments = 2,000 hours at $25/hr).",
+        "amount": 50000,
         "currency": "USD",
         "frequency": "one-time",
         "channels": [
