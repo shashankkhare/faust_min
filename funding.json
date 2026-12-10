@@ -1,0 +1,113 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.0.0.json",
+  "version": "v1.0.0",
+  "entity": {
+    "type": "individual",
+    "role": "owner",
+    "name": "Shashank Khare",
+    "email": "support@moonypanda.com",
+    "description": "Creator and lead maintainer of faust_min, an MIT-licensed real-time physical modeling audio synthesis and multi-notation UML sequencing engine built in C++17 and Faust DSP.",
+    "webpageUrl": {
+      "url": "https://moonypanda.com/opensource.html"
+    }
+  },
+  "projects": [
+    {
+      "guid": "faust-min",
+      "name": "faust_min",
+      "description": "Open-source, real-time physical modeling music synthesis engine and multi-notation UML sequencer powered by Faust DSP and C++17, featuring 60+ global acoustic instruments across 5 platforms with zero sample-pack bloat.",
+      "webpageUrl": {
+        "url": "https://moonypanda.com/opensource.html"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/shashankkhare/faust_min"
+      },
+      "licenses": [
+        "spdx:MIT"
+      ],
+      "tags": [
+        "audio",
+        "dsp",
+        "faust",
+        "physical-modeling",
+        "music-synthesis",
+        "flutter",
+        "cpp",
+        "edge-computing",
+        "raspberry-pi",
+        "python"
+      ]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "direct-grant",
+        "type": "other",
+        "address": "mailto:support@moonypanda.com?subject=faust_min%20Funding%20Grant",
+        "description": "Direct institutional grants, FOSS funds (e.g. FLOSS/fund), corporate sponsorships, and bank wire arrangements."
+      },
+      {
+        "guid": "github-repo",
+        "type": "payment-provider",
+        "address": "https://github.com/shashankkhare/faust_min",
+        "description": "Project repository and open-source sponsorship inquiries via GitHub."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "dsp-instruments-100",
+        "status": "active",
+        "name": "100 Fine-Tuned Physical Modeling DSP Instruments",
+        "description": "Design, acoustic calibration, gain-LUT profiling, and perceptual QA for 100 fine-tuned physical modeling DSP instruments across global musical traditions (~50 hours per instrument x 100 instruments = 5,000 hours at $25/hr).",
+        "amount": 125000,
+        "currency": "USD",
+        "frequency": "one-time",
+        "channels": [
+          "direct-grant",
+          "github-repo"
+        ]
+      },
+      {
+        "guid": "linux-edge-raspberry-pi",
+        "status": "active",
+        "name": "Linux & Edge Hardware Porting (Raspberry Pi / ARM64 / ARMv7)",
+        "description": "Porting, cross-compilation, ALSA/PulseAudio tuning, SIMD/NEON optimization, and low-latency packaging of libfaust_min for Linux desktop and ARM edge devices such as Raspberry Pi (~200 hours at $25/hr).",
+        "amount": 5000,
+        "currency": "USD",
+        "frequency": "one-time",
+        "channels": [
+          "direct-grant",
+          "github-repo"
+        ]
+      },
+      {
+        "guid": "python-bindings-cross-platform-qa",
+        "status": "active",
+        "name": "Python Bindings & Cross-Platform Testing",
+        "description": "Native Python bindings (ctypes/cffi/pybind11) for AI audio research & pipelines plus 100 hours of automated and hardware testing across Linux, Raspberry Pi, Android, iOS, macOS, and Windows (100 hours at $25/hr).",
+        "amount": 2500,
+        "currency": "USD",
+        "frequency": "one-time",
+        "channels": [
+          "direct-grant",
+          "github-repo"
+        ]
+      },
+      {
+        "guid": "single-instrument-sponsor",
+        "status": "active",
+        "name": "Sponsor One Fine-Tuned DSP Instrument",
+        "description": "Fund the full mathematical modeling, acoustic calibration, and QA of 1 new physical modeling DSP instrument (50 hours at $25/hr).",
+        "amount": 1250,
+        "currency": "USD",
+        "frequency": "one-time",
+        "channels": [
+          "direct-grant",
+          "github-repo"
+        ]
+      }
+    ],
+    "history": []
+  }
+}
