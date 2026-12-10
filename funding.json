@@ -82,7 +82,7 @@
         ]
       },
       {
-        "guid": "python-bindings-cross-platform-qa",
+        "guid": "python-bindings-qa",
         "status": "active",
         "name": "Python Bindings & Cross-Platform Testing",
         "description": "Native Python bindings (ctypes/cffi/pybind11) for AI audio research & pipelines plus 100 hours of automated and hardware testing across Linux, Raspberry Pi, Android, iOS, macOS, and Windows (100 hours at $25/hr).",
