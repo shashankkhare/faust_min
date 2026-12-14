@@ -50,8 +50,8 @@ pressure_freq_detune = (effective_pressure * bellows_growl * 0.012) * (os.osc(6.
 detuned_freq = freq * (1.0 + pressure_freq_detune);
 
 // Free reeds generate rich odd and even harmonics due to asymmetric airflow.
-// We model this using a sawtooth waveshaped with tanh.
-reed_osc(f, pres) = os.sawtooth(f) : *(1.5 + pres * 3.5) : ma.tanh;
+// Gentle tanh waveshaping preserves reed warmth without harsh square-wave clipping.
+reed_osc(f, pres) = os.sawtooth(f) : *(1.1 + pres * 1.4) : ma.tanh;
 
 // Stops (Octave Coupling):
 // - Male (f): Fundamental reed stop
@@ -64,13 +64,14 @@ bass_reed   = reed_osc(detuned_freq * 0.5, effective_pressure * 0.8) * (reed_oct
 raw_reeds_mix = (male_reed * 0.6 + female_reed * 0.45 + bass_reed * 0.5) * effective_pressure;
 
 // --- Wooden Body Box Resonator Filter ---
-// Simulates the acoustic coloring of the bellows box, wood casing, and key frame.
+// Simulates the acoustic coloring of the bellows box, wood casing, and key frame
+// while keeping low-mid box modes (135/340 Hz) balanced so notes stay clear.
 wooden_box_filter(x) =
-    (  (x * 0.18)                               // Dry sound leak through slats
-     + (x : fi.resonbp(135.0,  3.0, 0.40))      // Box air Helmholtz resonance
-     + (x : fi.resonbp(340.0,  4.0, 0.55))      // Keybed wood resonance
-     + (x : fi.resonbp(680.0,  3.5, 0.50))      // Outer wooden case mode
-     + (x : fi.resonbp(1250.0, 2.5, 0.35))      // Key grid resonance
+    (  (x * 0.30)                               // Dry reed clarity through slats
+     + (x : fi.resonbp(135.0,  2.2, 0.14))      // Box air Helmholtz warmth (tamed)
+     + (x : fi.resonbp(340.0,  2.5, 0.24))      // Keybed wood body (tamed)
+     + (x : fi.resonbp(680.0,  3.0, 0.34))      // Outer wooden case presence
+     + (x : fi.resonbp(1250.0, 2.5, 0.32))      // Key grid & upper reed clarity
     );
 
-process = raw_reeds_mix : wooden_box_filter : * (gain * 1.0290);
+process = raw_reeds_mix : wooden_box_filter : fi.dcblocker : fi.highpass(2, 160.0) : *(gain * 0.72) : ma.tanh;

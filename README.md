@@ -2,27 +2,29 @@
 
 A high-fidelity physical modeling music synthesis plugin and sequencing engine for Flutter, powered by **Faust**.
 
-`faust_min` is a full-fledged, real-time computational acoustics engine based on Faust. Instead of relying on static, lifeless samples, `faust_min` mathematically simulates the physical properties of instruments (string tension, resonance, air pressure, tube length) to generate deeply expressive and highly realistic audio directly on the device. Result is very low memory and CPU footprint.  
+`faust_min` is a full-fledged, real-time computational acoustics engine based on Faust. Instead of relying on static, multi-gigabyte sample libraries, `faust_min` mathematically simulates the physical properties of instruments (string tension, resonance, air pressure, tube length) to generate expressive, realistic audio directly on-device with minimal CPU and memory overhead.
+
+> **Listen to Live Samples:** Hear Indian Classical, Western Classical, Chinese Classical, and Jazz excerpts synthesized directly by `faust_min` from tiny plain-text UML scores at [moonypanda.com/opensource.html#samples](https://moonypanda.com/opensource.html#samples).
 
 ## 🌟 Key Features
 
-### 🎸 50+ Physically Modeled Instruments
-The engine ships with an extensive, highly optimized library of over 50 real-time physical models, covering a vast array of global instruments:
-*   **Western:** Electric/Acoustic Guitars, Pianos, Saxophones, Bass, Flutes, Drum Kits.
-*   **Indian Classical & Folk:** Sitar, Sarod, Santoor, Bansuri, Tanpura, Tumbi, Tabla, Dhol, Dholak.
-*   **Cinematic Chinese Nature:** Guzheng, Erhu, Dagu, Wind, Thunder, Chougong.
+### 🎸 60+ Physically Modeled Instruments
+The engine ships with an extensive, highly optimized library of over 60 real-time physical models, covering a vast array of global instruments:
+*   **Western:** Electric/Acoustic Guitars, Pianos, Violins, Cellos, Saxophones, Bass, Flutes, Drum Kits.
+*   **Indian Classical & Folk:** Sitar, Sarod, Harmonium, Santoor, Bansuri, Tanpura, Tumbi, Tabla, Mridangam, Ghatam, Dhol, Dholak.
+*   **Chinese Classical & Nature:** Guzheng, Erhu, Dizi, Dagu, Wind, Thunder, Chougong.
 *   **Electronic & Ambient:** Tibetan Singing Bowls, Rainmakers, Synths, Vocal Formant Synthesizers.
 
 ### 🎹 Advanced Polyphony & Multithreading
-*   **Dynamic Voice Allocation:** Built-in polyphonic support allows multiple notes to ring out simultaneously without cutting each other off. Availabe only for Piano and Guitars at the moment. Plan to add more western and eastern instruments in future. 
+*   **Dynamic Voice Allocation:** Built-in polyphonic support allows multiple notes to ring out simultaneously without cutting each other off. Available for Piano, Guitars, Harmonium, Tanpura, and expanding across additional instruments.
 *   **Persistent Thread Pool:** Driven by a highly performant `FaustMixer` thread pool that renders heavy DSP algorithms concurrently across multiple CPU cores, avoiding UI thread blocks completely.
 *   **Sample-Accurate Timing:** Perfect for high-density, multi-instrument sequencing.
 
 ### 🎼 The Universal Music Language (UML) Sequencer
-`faust_min` includes a deeply integrated, zero-latency **Sequence Orchestrator** capable of parsing plain-text text files into complex musical arrangements. The sequencer intelligently adapts to different cultural notations:
+`faust_min` includes a deeply integrated, zero-latency **Sequence Orchestrator** capable of parsing plain-text `.usq` and `.trk` files into multi-track musical arrangements. The sequencer natively adapts to multiple musical notations:
 *   **Western Notation:** Standard `C4`, `D#5`, `Eb` formatting.
-*   **Indian Solfège (Sargam):** Fully parses `Sa`, `Re`, `Ga`, `Ma`, `Pa`, `Dha`, `Ni` using complex Shruti frequency ratios.
-*   **Percussion Bols/Strokes:** Unpitched parsing of specific strokes like `Dha`, `Ge`, `Dhin` for Tabla or `Kik`, `Snr`, `Hat` for drum kits.
+*   **Indian Solfège (Sargam):** Fully parses `Sa`, `Re`, `Ga`, `Ma`, `Pa`, `Dha`, `Ni` using 22-Shruti frequency ratios.
+*   **Percussion Bols/Strokes:** Unpitched parsing of specific strokes like `Dha`, `Ge`, `Dhin` for Tabla, Konnakol for Mridangam, or `Kik`, `Snr`, `Hat` for drum kits.
 
 ## 🚀 Getting Started
 
@@ -30,7 +32,7 @@ The engine ships with an extensive, highly optimized library of over 50 real-tim
 Add `faust_min` to your `pubspec.yaml`:
 ```yaml
 dependencies:
-  faust_min: ^0.7.0
+  faust_min: ^0.8.1
 ```
 
 ### Initialization
@@ -66,8 +68,8 @@ void main() async {
   await FaustEngine.init();
   FaustMixer.instance.init(48000);
 
-  // Create a new Flute instance (Instrument ID 10, StaticCompiled, 48 kHz)
-  final flute = FaustInstrument.create(10, 0, 48000);
+  // Create a Flute instance (Instrument ID 10; defaults to StaticCompiled at the mixer's sample rate)
+  final flute = FaustInstrument.create(10);
 
   // Play a note (Frequency, Velocity)
   flute.noteOn(freq: 440.0, velocity: 0.8);

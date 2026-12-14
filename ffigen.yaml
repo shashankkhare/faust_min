@@ -4,7 +4,7 @@ description: |
   Bindings for `src/faust_min.h`.
 
   Regenerate bindings with `dart run ffigen --config ffigen.yaml`.
-output: 'lib/faust_min_bindings_generated.dart'
+output: 'lib/src/faust_min_bindings_generated.dart'
 headers:
   entry-points:
     - 'src/faust_min.h'

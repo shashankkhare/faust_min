@@ -1,0 +1,16 @@
+dartdoc:
+  categories:
+    "Core Engine":
+      name: "Core Engine"
+    "Mixer & FX":
+      name: "Mixer & FX"
+    "UML Sequencing":
+      name: "UML Sequencing"
+    "Low-Level FFI":
+      name: "Low-Level FFI"
+  categoryOrder:
+    - "Core Engine"
+    - "Mixer & FX"
+    - "UML Sequencing"
+    - "Low-Level FFI"
+  showUndocumentedCategories: true

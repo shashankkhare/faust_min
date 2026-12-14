@@ -20,6 +20,16 @@
  * SOFTWARE.
  */
 
+/// Real-time physical modeling music synthesis and multi-notation UML sequencing
+/// engine for Flutter, powered by Faust DSP.
+///
+/// Initialize bundled DSP assets with [FaustEngine.init], configure and start
+/// audio playback through [FaustMixer.instance], and drive either individual
+/// [FaustInstrument] instances or multi-track plain-text scores with
+/// [UMLSequence] and [SequenceOrchestrator]. Use [InstrumentMapper] to query
+/// metadata for all 60+ built-in physical models.
+library;
+
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -52,9 +62,25 @@ final DynamicLibrary _dylib = () {
 }();
 
 // --- Internal FFI Opaque Pointer Structures ---
+
+/// Opaque native handle for a C++ `FaustInstrument` instance.
+///
+/// {@category Low-Level FFI}
 final class NativeInstrumentOpaque extends Opaque {}
+
+/// Opaque native handle for a C++ `UMLSequence` instance.
+///
+/// {@category Low-Level FFI}
 final class NativeSequenceOpaque extends Opaque {}
+
+/// Opaque native handle for the C++ `FaustMixer` singleton.
+///
+/// {@category Low-Level FFI}
 final class NativeMixerOpaque extends Opaque {}
+
+/// Opaque native handle for a C++ `SequenceOrchestrator` instance.
+///
+/// {@category Low-Level FFI}
 final class NativeOrchestratorOpaque extends Opaque {}
 
 // --- FaustMixer Typedefs ---
@@ -67,9 +93,9 @@ typedef _dart_mixer_init = void Function(Pointer<NativeMixerOpaque> mixer, doubl
 typedef _c_mixer_start = Int32 Function(Pointer<NativeMixerOpaque> mixer);
 typedef _dart_mixer_start = int Function(Pointer<NativeMixerOpaque> mixer);
 
-typedef VoidFunctionNative = Void Function();
-typedef _c_mixer_start_async = Void Function(Pointer<NativeMixerOpaque> mixer, Pointer<NativeFunction<VoidFunctionNative>> callback);
-typedef _dart_mixer_start_async = void Function(Pointer<NativeMixerOpaque> mixer, Pointer<NativeFunction<VoidFunctionNative>> callback);
+typedef _VoidFunctionNative = Void Function();
+typedef _c_mixer_start_async = Void Function(Pointer<NativeMixerOpaque> mixer, Pointer<NativeFunction<_VoidFunctionNative>> callback);
+typedef _dart_mixer_start_async = void Function(Pointer<NativeMixerOpaque> mixer, Pointer<NativeFunction<_VoidFunctionNative>> callback);
 
 typedef _c_mixer_stop = Void Function(Pointer<NativeMixerOpaque> mixer);
 typedef _dart_mixer_stop = void Function(Pointer<NativeMixerOpaque> mixer);
@@ -345,10 +371,24 @@ typedef _c_mapper_get_available = Int32 Function(Pointer<Int32>, Int32);
 typedef _dart_mapper_get_available = int Function(Pointer<Int32>, int);
 
 // Callback typedefs for native tick and waveform callbacks
+/// Native FFI signature for a sequence tick callback invoked from the audio engine.
+///
+/// {@category Low-Level FFI}
 typedef TickCallbackNative = Void Function(Int64, Int32, Pointer<Utf8>, Pointer<Void>);
+
+/// Dart signature corresponding to [TickCallbackNative].
+///
+/// {@category Low-Level FFI}
 typedef TickCallbackDart = void Function(int, int, Pointer<Utf8>, Pointer<Void>);
 
+/// Native FFI signature for a master-bus RMS/peak waveform callback.
+///
+/// {@category Low-Level FFI}
 typedef WaveformCallbackNative = Void Function(Float, Float, Pointer<Void>);
+
+/// Dart signature corresponding to [WaveformCallbackNative].
+///
+/// {@category Low-Level FFI}
 typedef WaveformCallbackDart = void Function(double, double, Pointer<Void>);
 
 typedef _c_mixer_register_waveform_callback = Void Function(
@@ -370,6 +410,8 @@ typedef _dart_mixer_register_waveform_callback = void Function(
 /// the engine ships with — its numeric ID, display name, polyphony, and
 /// classification. Use it to enumerate available instruments
 /// ([getAvailableInstruments]) and to look up details by ID or name.
+///
+/// {@category Core Engine}
 abstract final class InstrumentMapper {
   /// Whether the instrument with the given [id] is unpitched/percussive.
   static bool isPercussion(int id) {
@@ -472,6 +514,8 @@ abstract final class InstrumentMapper {
 /// flute.noteOff();
 /// flute.dispose();                                 // free the native heap object
 /// ```
+///
+/// {@category Core Engine}
 class FaustInstrument {
   final Pointer<NativeInstrumentOpaque> _handle;
   final bool _owned;
@@ -648,18 +692,41 @@ class FaustInstrument {
   Pointer<NativeInstrumentOpaque> get nativePointer => _handle;
 }
 
+/// A single note event used to construct a [UMLSequence] programmatically.
+///
+/// {@category UML Sequencing}
 class UMLRawNote {
+  /// Fundamental frequency of the note in Hz.
   final double pitch;
+
+  /// Note velocity normalized to `0.0..1.0`.
   final double velocity;
+
+  /// Start position in beats from the beginning of the sequence.
   final double startBeat;
+
+  /// Duration of the note in beats.
   final double durationBeats;
+
+  /// Optional strike/timbre intensity parameter for percussion or plucked models.
   final double strikeVal;
+
+  /// Optional symbolic note or bol name (for example, `'C4'` or `'Dha'`).
   final String noteName;
+
+  /// Whether this note explicitly triggers a stop/dampening event.
   final bool hasStop;
+
+  /// Whether this note glides (meend/portamento) into the following note.
   final bool hasGlide;
+
+  /// Whether vibrato is enabled on this note.
   final bool hasVibrato;
+
+  /// Whether a continuous velocity/dynamic glide is active on this note.
   final bool hasVelGlide;
 
+  /// Creates a raw note event for programmatic sequence construction.
   UMLRawNote({
     required this.pitch,
     required this.velocity,
@@ -682,6 +749,8 @@ class UMLRawNote {
 ///
 /// Create a sequence, hand it to [SequenceOrchestrator.addSequence], and play.
 /// Call [dispose] when done to free native memory.
+///
+/// {@category UML Sequencing}
 class UMLSequence {
   late final Pointer<NativeSequenceOpaque> _handle;
   bool _isDisposed = false;
@@ -691,11 +760,11 @@ class UMLSequence {
   static late final _funcCreate = _dylib.lookupFunction<_c_sequence_create, _dart_sequence_create>('sequence_create');
   static late final _funcDestroy = _dylib.lookupFunction<_c_sequence_destroy, _dart_sequence_destroy>('sequence_destroy');
 
-  /// Parse a UML notation string into a native sequence timeline.
+  /// Parses a UML notation string into a native sequence timeline.
   ///
-  /// [name] — unique identifier for the sequence.
-  /// [instrumentID] — target instrument (0–48).
-  /// [umlDataString] — the UML notation text.
+  /// [name] is a unique identifier for the sequence, [instrumentId] selects the
+  /// target instrument (or `-1` to resolve from the `instrument:` header), and
+  /// [umlDataString] is the UML notation text.
   UMLSequence(this.name, this.instrumentId, String umlDataString) {
     final namePtr = name.toNativeUtf8();
     final dataPtr = umlDataString.toNativeUtf8();
@@ -826,6 +895,8 @@ class UMLSequence {
 /// through [FaustMixer] with sample-accurate event scheduling.
 ///
 /// Must be disposed with [dispose] when no longer needed.
+///
+/// {@category UML Sequencing}
 class SequenceOrchestrator {
   late final Pointer<NativeOrchestratorOpaque> _handle;
   bool _isDisposed = false;
@@ -1163,6 +1234,8 @@ class SequenceOrchestrator {
 ///
 /// Access via [FaustMixer.instance]. Call [init] once, then [start] to open
 /// the hardware audio device.
+///
+/// {@category Mixer & FX}
 class FaustMixer {
   /// The global singleton mixer instance.
   static final FaustMixer instance = FaustMixer._internal();
@@ -1249,7 +1322,7 @@ class FaustMixer {
   /// (e.g. PulseAudio on Linux, CoreAudio on macOS after sleep).
   Future<void> startAsync() async {
     final completer = Completer<void>();
-    final callable = NativeCallable<VoidFunctionNative>.listener(() {
+    final callable = NativeCallable<_VoidFunctionNative>.listener(() {
       completer.complete();
     });
     _funcStartAsync(_handle, callable.nativeFunction);
@@ -1567,6 +1640,8 @@ class FaustMixer {
 ///
 /// [getOrchestrator] and [getMixer] are the canonical entry points for the
 /// process-wide [SequenceOrchestrator] and [FaustMixer] singletons.
+///
+/// {@category Core Engine}
 class FaustEngine {
   static late final _funcSetAssetBasePath =
       _dylib.lookupFunction<_c_engine_set_asset_base_path, _dart_engine_set_asset_base_path>(

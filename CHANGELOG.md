@@ -1,3 +1,12 @@
+## 0.8.1
+
+* **Harmonium Physical Model (`harmonium.dsp`)**:
+  * Reduced pre-`tanh` reed overdrive (`1.1 + pres * 1.4`) to prevent clipping at higher velocities, tamed low-mid `135 Hz` / `340 Hz` wooden box hum resonances, added a `160 Hz` 2nd-order sub-hum high-pass filter, and added `fi.dcblocker` + soft headroom ceiling.
+* **API Documentation & Package Cleanup**:
+  * Moved internal FFI bindings (`faust_min_bindings_generated.dart`) and internal helper modules into `lib/src/` so `pub.dev` exposes a single clean `faust_min` public library.
+  * Added `dartdoc_options.yaml` topic categories (*Core Engine*, *Mixer & FX*, *UML Sequencing*, *Low-Level FFI*), library-level Dartdoc, and full `///` documentation for `UMLRawNote` and FFI opaque types (0 `dart doc` warnings).
+  * Updated `README.md` with 60+ instruments overview and live synthesized audio samples link (`https://moonypanda.com/opensource.html#samples`).
+
 ## 0.8.0
 
 * **Sequence-Owned PCM Cache, `.trk` Routing & Song Orchestration**:
