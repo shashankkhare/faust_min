@@ -99,6 +99,15 @@ public:
     virtual void noteOffTargetFreq(float targetFreq, float decayTailMs = 0.0f);
     void render(int numFrames, float* buffer);
 
+    // Voice-level parallel rendering hooks for FaustMixer worker pool
+    bool canParallelizeVoices() const {
+        return mIsPolyphonic && mNumVoices > 1 && !mVoices.empty();
+    }
+    int getNumVoices() const { return mNumVoices; }
+    uint32_t beginParallelVoiceBlock(float* buffer, int numFrames, int& outFramesProcessed, int& outRemaining);
+    void renderSingleVoiceParallel(int voiceIndex, float* stereoOut, float* scratchBuf, int numFrames);
+    void endParallelVoiceBlock(float* buffer, float* const* voiceBufs, int numVoiceBufs, int framesProcessed, int remaining);
+
     // Mute support
     void setMuted(bool mute) { mIsMuted.store(mute, std::memory_order_release); }
     bool isMuted() const { return mIsMuted.load(std::memory_order_acquire); }

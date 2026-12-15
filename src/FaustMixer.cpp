@@ -529,6 +529,8 @@ void FaustMixer::workerLoop(int workerID) {
 
     uint64_t myEpoch = 0;
     static std::atomic<int> workDispatchCount{0};
+    // Per-worker scratch buffer for parallel single-voice DSP computation (zero-alloc on hot path)
+    std::vector<float> workerScratch(static_cast<size_t>(InstrumentMapper::MAX_FRAMES_PER_BUFFER) * 2, 0.0f);
     while (true) {
         // --- Sleep on condition variable until a new dispatch epoch arrives ---
         {
@@ -548,11 +550,16 @@ void FaustMixer::workerLoop(int workerID) {
             WorkItem& item = mWorkQueue[idx];
             if (item.valid) {
                 float* buf = mInstrumentBuffers[item.bufferSlot];
-                std::fill(buf, buf + item.numFrames * 2, 0.0f);
-                if (item.seq) {
-                    item.seq->renderBlock(buf, item.numFrames);
-                } else if (item.inst) {
-                    item.inst->processRealtimeStream(buf, item.numFrames);
+                if (item.voiceIndex >= 0 && item.inst) {
+                    item.inst->renderSingleVoiceParallel(
+                        item.voiceIndex, buf, workerScratch.data(), item.numFrames);
+                } else {
+                    std::fill(buf, buf + item.numFrames * 2, 0.0f);
+                    if (item.seq) {
+                        item.seq->renderBlock(buf, item.numFrames);
+                    } else if (item.inst) {
+                        item.inst->processRealtimeStream(buf, item.numFrames);
+                    }
                 }
             }
             if (mPendingTasks.fetch_sub(1, std::memory_order_acq_rel) == 1) {
@@ -991,8 +998,52 @@ inline void FaustMixer::accumulateAllChannels(float* stereoOutput, int numFrames
         mReverbOutR = new float[mMaxFrames]();
     }
 
+    struct ParallelInstGroup {
+        FaustInstrument* inst;
+        int baseSlot;
+        int framesProcessed;
+        int remaining;
+        int firstVoiceSlot;
+        int voiceSlotCount;
+    };
+
     int workCount = 0;
-    std::vector<int> instrumentToTrackMap;
+    int nextSlot = 0;
+    std::vector<int> slotToTrackMap;
+    slotToTrackMap.reserve(MAX_INSTRUMENTS);
+    std::vector<ParallelInstGroup> parallelGroups;
+    parallelGroups.reserve(16);
+
+    auto tryEnqueueParallelInstrument = [&](FaustInstrument* inst, int trackID) -> bool {
+        if (!inst || !inst->canParallelizeVoices()) return false;
+        const int maxVoices = std::min(inst->getNumVoices(), 32);
+        if (nextSlot + 1 + maxVoices > MAX_INSTRUMENTS || workCount + maxVoices > MAX_INSTRUMENTS) {
+            return false;
+        }
+
+        int baseSlot = nextSlot++;
+        slotToTrackMap.push_back(trackID);
+
+        int framesProcessed = 0;
+        int remaining = 0;
+        uint32_t mask = inst->beginParallelVoiceBlock(
+            mInstrumentBuffers[baseSlot], numFrames, framesProcessed, remaining);
+
+        int firstVoiceSlot = nextSlot;
+        int voiceSlotCount = 0;
+        if (mask != 0 && remaining > 0) {
+            for (int v = 0; v < maxVoices; ++v) {
+                if (mask & (1u << v)) {
+                    int vSlot = nextSlot++;
+                    slotToTrackMap.push_back(-1); // combined into baseSlot in endParallelVoiceBlock
+                    mWorkQueue[workCount++] = WorkItem(inst, vSlot, remaining, true, v);
+                    voiceSlotCount++;
+                }
+            }
+            parallelGroups.push_back({inst, baseSlot, framesProcessed, remaining, firstVoiceSlot, voiceSlotCount});
+        }
+        return true;
+    };
 
     std::vector<std::shared_ptr<MixerTrack>> activeTracks;
     {
@@ -1008,17 +1059,24 @@ inline void FaustMixer::accumulateAllChannels(float* stereoOutput, int numFrames
                 if (track->getType() == TrackType::INSTRUMENT) {
                     auto* itrack = static_cast<InstrumentTrack*>(track);
                     for (auto& tInst : itrack->instruments) {
-                        if (workCount >= MAX_INSTRUMENTS) break;
-                        mWorkQueue[workCount] = WorkItem(tInst.instrument, workCount, numFrames, true);
-                        instrumentToTrackMap.push_back(track->trackID);
-                        workCount++;
+                        if (nextSlot >= MAX_INSTRUMENTS || workCount >= MAX_INSTRUMENTS) break;
+                        if (tryEnqueueParallelInstrument(tInst.instrument, track->trackID)) {
+                            continue;
+                        }
+                        int slot = nextSlot++;
+                        mWorkQueue[workCount++] = WorkItem(tInst.instrument, slot, numFrames, true);
+                        slotToTrackMap.push_back(track->trackID);
                     }
                     for (auto* seq : itrack->sequences) {
-                        if (workCount >= MAX_INSTRUMENTS) break;
+                        if (nextSlot >= MAX_INSTRUMENTS || workCount >= MAX_INSTRUMENTS) break;
                         if (!seq) continue;
-                        mWorkQueue[workCount] = WorkItem(seq, workCount, numFrames, true);
-                        instrumentToTrackMap.push_back(track->trackID);
-                        workCount++;
+                        const bool isLiveSeq = !seq->useCachedAudio.load(std::memory_order_acquire);
+                        if (isLiveSeq && tryEnqueueParallelInstrument(seq->getFaustInstrument(), track->trackID)) {
+                            continue;
+                        }
+                        int slot = nextSlot++;
+                        mWorkQueue[workCount++] = WorkItem(seq, slot, numFrames, true);
+                        slotToTrackMap.push_back(track->trackID);
                     }
                 }
             }
@@ -1043,6 +1101,16 @@ inline void FaustMixer::accumulateAllChannels(float* stereoOutput, int numFrames
         }
     }
 
+    // 2b. Combine parallel polyphonic voice outputs into each instrument's baseSlot & run AGC
+    for (const auto& grp : parallelGroups) {
+        grp.inst->endParallelVoiceBlock(
+            mInstrumentBuffers[grp.baseSlot],
+            &mInstrumentBuffers[grp.firstVoiceSlot],
+            grp.voiceSlotCount,
+            grp.framesProcessed,
+            grp.remaining);
+    }
+
     // 3. Accumulate everything safely
     bool anyReverbSend = false;
     for (auto& trackPtr : activeTracks) {
@@ -1052,8 +1120,8 @@ inline void FaustMixer::accumulateAllChannels(float* stereoOutput, int numFrames
         track->renderBuf.assign(numFrames * 2, 0.0f);
         
         if (track->getType() == TrackType::INSTRUMENT) {
-            for (int slot = 0; slot < workCount; slot++) {
-                if (instrumentToTrackMap[slot] == track->trackID) {
+            for (int slot = 0; slot < nextSlot; slot++) {
+                if (slotToTrackMap[slot] == track->trackID) {
                     for (int i = 0; i < numFrames * 2; i++) {
                         track->renderBuf[i] += mInstrumentBuffers[slot][i];
                     }

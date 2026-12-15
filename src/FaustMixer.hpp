@@ -131,12 +131,13 @@ private:
         UMLSequence* seq = nullptr;
         int bufferSlot = 0;
         int numFrames = 0;
+        int voiceIndex = -1; // -1 = full instrument/sequence, >= 0 = parallel single voice
         bool valid = false;
         WorkItem() = default;
-        WorkItem(FaustInstrument* i, int slot, int frames, bool v)
-            : inst(i), seq(nullptr), bufferSlot(slot), numFrames(frames), valid(v) {}
+        WorkItem(FaustInstrument* i, int slot, int frames, bool v, int voiceIdx = -1)
+            : inst(i), seq(nullptr), bufferSlot(slot), numFrames(frames), voiceIndex(voiceIdx), valid(v) {}
         WorkItem(UMLSequence* s, int slot, int frames, bool v)
-            : inst(nullptr), seq(s), bufferSlot(slot), numFrames(frames), valid(v) {}
+            : inst(nullptr), seq(s), bufferSlot(slot), numFrames(frames), voiceIndex(-1), valid(v) {}
     };
 
     int mWorkerCount = 4;

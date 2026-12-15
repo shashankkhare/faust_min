@@ -1395,6 +1395,176 @@ void FaustInstrument::processRealtimeStream(float* buffer, int numFrames) {
     }
 }
 
+uint32_t FaustInstrument::beginParallelVoiceBlock(
+    float* buffer, int numFrames, int& outFramesProcessed, int& outRemaining) {
+    std::lock_guard<std::recursive_mutex> lock(mDSPLock);
+    outFramesProcessed = 0;
+    outRemaining = 0;
+
+    if (mVoices.empty()) {
+        std::memset(buffer, 0, sizeof(float) * static_cast<size_t>(numFrames) * 2);
+        return 0;
+    }
+
+    std::memset(buffer, 0, sizeof(float) * static_cast<size_t>(numFrames) * 2);
+
+    if (mEventQueue.empty()) {
+        bool anyActive = false;
+        for (int v = 0; v < mNumVoices; ++v) {
+            if (isVoiceActive(v)) { anyActive = true; break; }
+        }
+        if (!anyActive) {
+            mAgcEnvelope = 1.0f;
+            return 0;
+        }
+    }
+
+    int framesPerSubBlock = 1;
+    int framesProcessed = 0;
+    int nOuts = mVoices[0]->getNumOutputs();
+
+    for (const auto& ev : mEventQueue) {
+        if (framesPerSubBlock > 0 && (framesProcessed + framesPerSubBlock <= numFrames)) {
+            processInternalGlides(framesPerSubBlock);
+            float* chunkBuffer = buffer + (framesProcessed * 2);
+
+            for (int v = 0; v < mNumVoices; ++v) {
+                if (!isVoiceActive(v) && ev.voiceIndex != v && ev.voiceIndex != -1) {
+                    continue;
+                }
+                FAUSTFLOAT* outputs[2] = { mRenderBuffer, mRenderBuffer + framesPerSubBlock };
+                mVoices[v]->compute(framesPerSubBlock, nullptr, outputs);
+
+                if (nOuts == 1) {
+                    for (int i = 0; i < framesPerSubBlock; ++i) {
+                        float val = mRenderBuffer[i];
+                        if (mGain != 1.0f) val *= mGain;
+                        chunkBuffer[i * 2] += val;
+                        chunkBuffer[i * 2 + 1] += val;
+                    }
+                    updateVoiceEnergyInline(v, mRenderBuffer, nullptr, framesPerSubBlock);
+                } else if (nOuts == 2) {
+                    for (int i = 0; i < framesPerSubBlock; ++i) {
+                        float valL = outputs[0][i];
+                        float valR = outputs[1][i];
+                        if (mGain != 1.0f) { valL *= mGain; valR *= mGain; }
+                        chunkBuffer[i * 2] += valL;
+                        chunkBuffer[i * 2 + 1] += valR;
+                    }
+                    updateVoiceEnergyInline(v, outputs[0], outputs[1], framesPerSubBlock);
+                }
+            }
+
+            normalizeBuffer(chunkBuffer, framesPerSubBlock);
+
+            if (mGateOpen) {
+                long prevElapsed = mElapsedFrames;
+                mElapsedFrames += framesPerSubBlock;
+                if (mTargetFrames > 0 && mElapsedFrames >= mTargetFrames && prevElapsed < mTargetFrames) {
+                    onNoteFinish();
+                }
+            }
+            framesProcessed += framesPerSubBlock;
+        }
+        setParamImmediate(ev.paramName.c_str(), ev.value, ev.voiceIndex);
+    }
+
+    mEventQueue.clear();
+
+    int remaining = numFrames - framesProcessed;
+    outFramesProcessed = framesProcessed;
+    outRemaining = remaining;
+
+    if (remaining <= 0) {
+        if (mIsMuted.load(std::memory_order_acquire)) {
+            std::memset(buffer, 0, sizeof(float) * static_cast<size_t>(numFrames) * 2);
+        }
+        return 0;
+    }
+
+    processInternalGlides(remaining);
+
+    uint32_t activeMask = 0;
+    const int voiceLimit = std::min(mNumVoices, 32);
+    for (int v = 0; v < voiceLimit; ++v) {
+        if (isVoiceActive(v)) {
+            activeMask |= (1u << v);
+        }
+    }
+
+    if (activeMask == 0) {
+        mAgcEnvelope = 1.0f;
+        if (mIsMuted.load(std::memory_order_acquire)) {
+            std::memset(buffer, 0, sizeof(float) * static_cast<size_t>(numFrames) * 2);
+        }
+    }
+    return activeMask;
+}
+
+void FaustInstrument::renderSingleVoiceParallel(
+    int voiceIndex, float* stereoOut, float* scratchBuf, int numFrames) {
+    if (voiceIndex < 0 || voiceIndex >= static_cast<int>(mVoices.size()) || numFrames <= 0) {
+        return;
+    }
+    int nOuts = mVoices[voiceIndex]->getNumOutputs();
+    FAUSTFLOAT* outputs[2] = { scratchBuf, scratchBuf + numFrames };
+    mVoices[voiceIndex]->compute(numFrames, nullptr, outputs);
+
+    const float g = mGain;
+    if (nOuts == 1) {
+        for (int i = 0; i < numFrames; ++i) {
+            float val = (g != 1.0f) ? (scratchBuf[i] * g) : scratchBuf[i];
+            stereoOut[i * 2] = val;
+            stereoOut[i * 2 + 1] = val;
+        }
+        updateVoiceEnergyInline(voiceIndex, scratchBuf, nullptr, numFrames);
+    } else if (nOuts == 2) {
+        for (int i = 0; i < numFrames; ++i) {
+            float valL = (g != 1.0f) ? (outputs[0][i] * g) : outputs[0][i];
+            float valR = (g != 1.0f) ? (outputs[1][i] * g) : outputs[1][i];
+            stereoOut[i * 2] = valL;
+            stereoOut[i * 2 + 1] = valR;
+        }
+        updateVoiceEnergyInline(voiceIndex, outputs[0], outputs[1], numFrames);
+    }
+    updateVoiceSilenceState(voiceIndex, numFrames);
+}
+
+void FaustInstrument::endParallelVoiceBlock(
+    float* buffer, float* const* voiceBufs, int numVoiceBufs, int framesProcessed, int remaining) {
+    std::lock_guard<std::recursive_mutex> lock(mDSPLock);
+    const int totalFrames = framesProcessed + remaining;
+
+    if (remaining > 0) {
+        float* chunkBuffer = buffer + (framesProcessed * 2);
+        const int totalSamples = remaining * 2;
+        for (int b = 0; b < numVoiceBufs; ++b) {
+            const float* vb = voiceBufs[b];
+            for (int i = 0; i < totalSamples; ++i) {
+                chunkBuffer[i] += vb[i];
+            }
+        }
+
+        if (numVoiceBufs > 0) {
+            normalizeBuffer(chunkBuffer, remaining);
+        } else {
+            mAgcEnvelope = 1.0f;
+        }
+
+        if (mGateOpen) {
+            long prevElapsed = mElapsedFrames;
+            mElapsedFrames += remaining;
+            if (mTargetFrames > 0 && mElapsedFrames >= mTargetFrames && prevElapsed < mTargetFrames) {
+                onNoteFinish();
+            }
+        }
+    }
+
+    if (mIsMuted.load(std::memory_order_acquire)) {
+        std::memset(buffer, 0, sizeof(float) * static_cast<size_t>(totalFrames) * 2);
+    }
+}
+
 void FaustInstrument::startInternalStream(float sampleRate) {
     mSampleRate = sampleRate;
 }
