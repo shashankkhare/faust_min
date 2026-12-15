@@ -99,7 +99,22 @@ public:
     virtual void noteOffTargetFreq(float targetFreq, float decayTailMs = 0.0f);
     void render(int numFrames, float* buffer);
 
-    // Voice-level parallel rendering hooks for FaustMixer worker pool
+    /**
+     * @name Voice-Level Parallel Rendering Hooks (used by FaustMixer)
+     *
+     * Allows FaustMixer's worker pool to spread active voices of a polyphonic
+     * instrument across multiple CPU cores instead of running all voices serially
+     * on one worker thread. Call sequence per audio block:
+     *   1. beginParallelVoiceBlock() on audio thread -> drains 1-sample events,
+     *      advances glides, returns bitmask of active (non-silent) voices.
+     *   2. renderSingleVoiceParallel() on worker threads (in parallel, lock-free) ->
+     *      computes one voice using the worker's own scratch buffer and updates
+     *      strictly voice-indexed energy/silence state.
+     *   3. endParallelVoiceBlock() on audio thread after worker barrier -> sums
+     *      voice outputs into the instrument buffer, runs per-instrument AGC
+     *      (normalizeBuffer), and applies mIsMuted.
+     * @{
+     */
     bool canParallelizeVoices() const {
         return mIsPolyphonic && mNumVoices > 1 && !mVoices.empty();
     }
@@ -107,6 +122,7 @@ public:
     uint32_t beginParallelVoiceBlock(float* buffer, int numFrames, int& outFramesProcessed, int& outRemaining);
     void renderSingleVoiceParallel(int voiceIndex, float* stereoOut, float* scratchBuf, int numFrames);
     void endParallelVoiceBlock(float* buffer, float* const* voiceBufs, int numVoiceBufs, int framesProcessed, int remaining);
+    /** @} */
 
     // Mute support
     void setMuted(bool mute) { mIsMuted.store(mute, std::memory_order_release); }

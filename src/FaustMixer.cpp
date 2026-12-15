@@ -982,6 +982,74 @@ inline void FaustMixer::accumulateMemoryTrack(void* source, float* renderBuf, in
     // Simple copy...
 }
 
+/**
+ * @brief Renders all active mixer tracks into stereoOutput for one audio callback block.
+ *
+ * Central real-time rendering pipeline executed on the audio thread (inside onAudioReady)
+ * after mPreRenderCallback (SequenceOrchestrator) has scheduled all events for this block.
+ *
+ * ARCHITECTURE — VOICE-LEVEL PARALLELISM:
+ * ---------------------------------------
+ * Previously, each instrument/sequence was dispatched as a single WorkItem. That created
+ * a severe single-core critical-path bottleneck whenever a heavy polyphonic instrument
+ * (e.g. Guzheng with 8 active arpeggio voices, or Piano/Guitar with 6 voices) ran all of
+ * its voices serially on one worker thread while other worker threads finished monophonic
+ * instruments and sat idle — causing underruns on throttled mobile background cores.
+ *
+ * Instead, this function distributes DSP work at the **individual voice** granularity
+ * across the persistent worker thread pool (mWorkerThreads) with zero extra heap
+ * allocations:
+ *
+ *   Phase 1 — Queueing & Voice-Level Splitting (Audio Thread):
+ *     - Monophonic instruments (1 voice) and cached/pre-rendered UMLSequences become
+ *       a single WorkItem each (voiceIndex == -1).
+ *     - Live polyphonic instruments (canParallelizeVoices() == true, e.g. Guzheng 8,
+ *       Piano 6, Guitar 6, Harmonium 6, Santoor 6, Tanpura 4, Bass 4) are split via
+ *       tryEnqueueParallelInstrument():
+ *         1. Reserves one `baseSlot` in the pre-allocated mInstrumentBuffers[MAX_INSTRUMENTS]
+ *            pool and maps slotToTrackMap[baseSlot] = trackID.
+ *         2. Calls beginParallelVoiceBlock() on the audio thread to drain any 1-sample
+ *            queued parameter/note events, advance internal glides, and compute the
+ *            bitmask of currently active (non-silent) voices.
+ *         3. For each active voice bit `v`, reserves a contiguous `vSlot` with
+ *            slotToTrackMap[vSlot] = -1 (excluded from direct track summing) and pushes
+ *            a WorkItem(inst, vSlot, remaining, true, v) onto mWorkQueue.
+ *         4. Records a ParallelInstGroup linking `baseSlot` to its voice slots.
+ *     - If remaining slots/queue capacity cannot fit all voices of an instrument
+ *       (MAX_INSTRUMENTS == 128), falls back cleanly to a single whole-instrument WorkItem.
+ *
+ *   Phase 2 — Lock-Free Worker Pool Dispatch (mWorkerThreads):
+ *     - Bumps mDispatchEpoch and wakes all workers via mWorkCV.notify_all().
+ *     - Workers dynamically steal WorkItems using atomic mWorkHead.fetch_add(1).
+ *       Because every polyphonic voice is an independent item, an 8-voice Guzheng +
+ *       3 monophonic instruments yields 11 fine-grained tasks balanced evenly across
+ *       all cores instead of 1 heavy task + 3 light tasks.
+ *     - For voice items (voiceIndex >= 0), each worker calls renderSingleVoiceParallel()
+ *       using its own per-thread reusable workerScratch buffer. Each voice owns an
+ *       independent Faust dsp* instance and strictly voice-indexed energy/silence state
+ *       (mVoiceEnergies[v], mVoiceSilentBlocks[v]), so no locks are held during compute().
+ *     - Audio thread waits on mMainCV until mPendingTasks reaches 0.
+ *
+ *   Phase 2b — Polyphonic Voice Reduction & Per-Instrument AGC (Audio Thread):
+ *     - For each ParallelInstGroup, calls endParallelVoiceBlock(), which sums all
+ *       rendered voice buffers into mInstrumentBuffers[baseSlot] + framesProcessed * 2,
+ *       runs the instrument's single normalizeBuffer() AGC pass (bit-exact with serial
+ *       rendering), updates elapsed note frames, and applies mIsMuted.
+ *
+ *   Phase 3 — Track Accumulation, Per-Track FX & Master Reverb (Audio Thread):
+ *     - Sums every slot whose slotToTrackMap[slot] == trackID into track->renderBuf
+ *       (automatically picking up each polyphonic instrument's combined baseSlot and
+ *       skipping intermediate voice slots marked -1).
+ *     - Applies trackWeight (renderWeight * balanceMultiplier * fadeGain), optional
+ *       per-track EQ/Echo FX, and accumulates post-fader reverb sends into the master
+ *       reverb bus (auto-gated after 25 silent blocks).
+ *
+ * THREAD-SAFETY INVARIANTS:
+ *   - SequenceOrchestrator event scheduling runs synchronously before accumulateAllChannels()
+ *     on the same audio thread, so no sequence events mutate voices during Phase 2.
+ *   - Track/instrument teardown paths (removeTrack, unregisterInstrument) call
+ *     waitForWorkersIdle() before freeing any FaustInstrument or UMLSequence.
+ */
 inline void FaustMixer::accumulateAllChannels(float* stereoOutput, int numFrames, float balanceMultiplier) {
     if (numFrames > mMaxFrames) {
         if (mScratchBuffer) delete[] mScratchBuffer;
