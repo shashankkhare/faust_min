@@ -943,7 +943,8 @@ void FaustInstrument::processInternalGlides(int numFrames) {
                 // Duration-adaptive curve: fast glides (<0.18s) use ease-out;
                 // slow expressive meends (>=0.35s) blend into sigmoidal S-curve.
                 float durSec = static_cast<float>(mFreqGlideFramesTotal) / std::max(1.0f, mSampleRate);
-                float slowBlend = std::clamp((durSec - 0.18f) / (0.35f - 0.18f), 0.0f, 1.0f);
+                float rawBlend = (durSec - 0.18f) / (0.35f - 0.18f);
+                float slowBlend = std::max(0.0f, std::min(1.0f, rawBlend));
                 float easeOut = 1.0f - std::pow(1.0f - progress, 2.0f);
                 float sCurve = 0.5f * (1.0f - std::cos(progress * static_cast<float>(M_PI)));
                 curve = easeOut * (1.0f - slowBlend) + sCurve * slowBlend;

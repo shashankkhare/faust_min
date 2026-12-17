@@ -46,10 +46,11 @@ A high-fidelity physical modeling music synthesis engine powered by Faust, featu
 
   # Flutter.framework does not contain a i386 slice.
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386',
+    'CLANG_CXX_LANGUAGE_STANDARD' => 'c++17',
     'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) FAUST_DISABLE_INTERPRETER=1',
     'HEADER_SEARCH_PATHS' => '$(inherited) "${PODS_TARGET_SRCROOT}/../src/faust_arch" "${PODS_ROOT}/../src/faust_arch"',
     'LLVM_LTO' => 'YES',
-    'OTHER_CPLUSPLUSFLAGS' => '$(inherited) -O3 -ffast-math -ftree-vectorize',
+    'OTHER_CPLUSPLUSFLAGS' => '$(inherited) -std=c++17 -O3 -ffast-math -ftree-vectorize',
     'DEAD_CODE_STRIPPING' => 'NO',
     'OTHER_LDFLAGS' => '$(inherited) -all_load' }
   s.swift_version = '5.0'
