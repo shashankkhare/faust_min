@@ -1,3 +1,10 @@
+## 0.8.2
+
+* **Voice-Level Parallelism in `FaustMixer`**:
+  * Distributed active voices of polyphonic instruments (Guzheng, Piano, Guitars, Harmonium, Santoor, Tanpura, Bass) individually across the persistent worker thread pool (`beginParallelVoiceBlock`, `renderSingleVoiceParallel`, `endParallelVoiceBlock`), eliminating single-core bottlenecks with zero extra RAM and bit-exact AGC output (~1.9× faster polyphonic ensemble rendering).
+* **iOS & macOS C++17 Build Fix**:
+  * Set `CLANG_CXX_LANGUAGE_STANDARD = c++17` (`-std=c++17`) in `ios/faust_min.podspec` and `macos/faust_min.podspec`, and replaced `std::clamp` in `FaustInstrument.cpp` for full Xcode C++ compatibility.
+
 ## 0.8.1
 
 * **Harmonium Physical Model (`harmonium.dsp`)**:

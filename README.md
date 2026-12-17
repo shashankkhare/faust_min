@@ -32,7 +32,7 @@ The engine ships with an extensive, highly optimized library of over 60 real-tim
 Add `faust_min` to your `pubspec.yaml`:
 ```yaml
 dependencies:
-  faust_min: ^0.8.1
+  faust_min: ^0.8.2
 ```
 
 ### Initialization
