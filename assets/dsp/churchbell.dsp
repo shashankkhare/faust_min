@@ -40,11 +40,10 @@ with {
     modeGains(5) = 0.4;
     modeGains(6) = 0.2;
 
-    // Strike envelope: quick 1ms rise then ~5ms decay — a metal thud instead of a
-    // single-sample click (the old impulse clamped the output at 1.0 for ~30 samples).
-    // Scaled up to ring the normalized resonbp modes; CSV calibration sets the level.
-    strike_dur = 0.006;
-    strike_rise = 0.001;
+    // Softened felt-mallet strike envelope (8ms rise, 25ms total) + 2nd-order
+    // 900 Hz LPF to eliminate the sharp initial crest-factor spike/clipping.
+    strike_dur = 0.025;
+    strike_rise = 0.008;
     strike_env = count : shape
     with {
         samps = int(strike_dur * ma.SR);
@@ -55,7 +54,7 @@ with {
                          n / max(1, rise),
                          max(0.0, 1.0 - (n - rise) / max(1, samps - rise)));
     };
-    excitation = (strike_env * vel) : fi.lowpass(1, 1500.0);
+    excitation = (strike_env * vel) : fi.lowpass(2, 900.0);
 };
 
-process = churchBell(freq, velocity) : fi.dcblocker : *(gain * 12.25) : ma.tanh;
+process = churchBell(freq, velocity) : fi.dcblocker : *(gain * 31.6060) : ma.tanh;
