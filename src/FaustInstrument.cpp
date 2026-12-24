@@ -100,6 +100,7 @@
 #include "FaustPanfluteDSP.hpp"
 #include "FaustNativeamericanfluteDSP.hpp"
 #include "FaustHarmoniumDSP.hpp"
+#include "FaustHarmonicaDSP.hpp"
 #ifndef FAUST_DISABLE_INTERPRETER
 #include <faust/dsp/interpreter-dsp.h>
 #endif
@@ -453,6 +454,7 @@ void FaustInstrument::loadTargetDSP() {
                 case 52: addVoice(new FaustNativeamericanfluteDSP()); break;
                 case 53: addVoice(new FaustDiziDSP()); break;
                 case 54: addVoice(new FaustHarmoniumDSP()); break;
+                case 55: addVoice(new FaustHarmonicaDSP()); break;
                 default: addVoice(new FaustDayanDSP()); break;
             }
         }

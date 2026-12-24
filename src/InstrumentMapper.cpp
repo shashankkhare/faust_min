@@ -93,6 +93,7 @@ std::string InstrumentMapper::getNameFromID(int id) {
         case 52: return "nativeamericanflute";
         case 53: return "dizi";
         case 54: return "harmonium";
+        case 55: return "harmonica";
         default: return "dayan";
     }
 }
@@ -163,6 +164,7 @@ int InstrumentMapper::getIDFromName(const std::string& name) {
     if (lowerName == "nf" || lowerName == "naf" || lowerName == "nativeamericanflute" || lowerName == "native_american_flute") return 52;
     if (lowerName == "dz" || lowerName == "dizi") return 53;
     if (lowerName == "hm" || lowerName == "harmonium") return 54;
+    if (lowerName == "ho" || lowerName == "harmonica" || lowerName == "mouthorgan" || lowerName == "mouth_organ") return 55;
 
     return -1;
 }
@@ -192,11 +194,12 @@ int InstrumentMapper::getPolyphonyVoices(int id) {
         case 39: return 8; // Guzheng
         case 45: return 6; // Santoor
         case 54: return 6; // Harmonium
+        case 55: return 4; // Harmonica (supports chords/double-stops & clean transitions)
         default: return 1; // Monophonic by default
     }
 }
 
-bool InstrumentMapper::isPolyphonic(int id) {
+bool InstrumentMapper::isSelfDecaying(int id) {
     // Plucked/struck polyphonic/drone instruments that suppress note-off between
     // consecutive strikes (self-decaying strings). Gate-sustained polyphonic
     // instruments like Piano (12) and Harmonium (54) MUST return false here so
@@ -317,6 +320,7 @@ std::string InstrumentMapper::getDSPPathForID(int id, const std::string& assetBa
         case 52: return base + "nativeamericanflute.dsp";
         case 53: return base + "dizi.dsp";
         case 54: return base + "harmonium.dsp";
+        case 55: return base + "harmonica.dsp";
         default: return base + "dayan.dsp";
     }
 }
@@ -378,6 +382,7 @@ float InstrumentMapper::getMeasureStart(int id) {
         case 52: return 0.050f; // NAF — 40ms release
         case 53: return 0.050f; // Dizi — 80ms burst release
         case 54: return 0.100f; // Harmonium — 200ms ASR release
+        case 55: return 0.050f; // Harmonica — 90ms ASR release
         default: return 0.020f;
     }
 }
@@ -439,6 +444,7 @@ float InstrumentMapper::getMeasureDuration(int id) {
         case 52: return 0.600f; // NAF
         case 53: return 0.600f; // Dizi
         case 54: return 0.800f; // Harmonium
+        case 55: return 0.600f; // Harmonica
         default: return 0.500f;
     }
 }

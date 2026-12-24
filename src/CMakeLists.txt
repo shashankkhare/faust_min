@@ -139,6 +139,9 @@ foreach(CSV_FILE ${CSV_FILES})
 endforeach()
  
 target_compile_options(faust_min PRIVATE -O3 -ffast-math -ftree-vectorize $<$<CONFIG:Release>:-flto>)
+if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS "11.0")
+    set_source_files_properties("FaustInstrument.cpp" PROPERTIES COMPILE_OPTIONS "-O2;-fno-fast-math")
+endif()
  
 target_include_directories(faust_min PRIVATE 
     "."

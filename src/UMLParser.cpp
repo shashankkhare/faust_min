@@ -441,8 +441,8 @@ UMLSequence UMLParser::parse(const std::string& name, const std::string& input, 
                 UMLEvent restEv;
                 restEv.sampleOffset = sampleOffset + stopSamples;
                 restEv.type = UMLEventType::NoteOff;
-                // Stop ALL voices on polyphonic instruments/chords, and stop active voice on monophonic
-                if (InstrumentMapper::isPolyphonic(seq.instrumentID) ||
+                // Stop ALL voices on self-decaying/chord instruments, and stop active voice on monophonic
+                if (InstrumentMapper::isSelfDecaying(seq.instrumentID) ||
                     ti.hasCompositeNotes ||
                     ti.noteName.find('|') != std::string::npos) {
                     restEv.frequency = -1.0f;
@@ -794,7 +794,7 @@ void UMLParser::handlePitchedToken(const TokenItem& ti, float velocityScalar, lo
 
     int instId = InstrumentMapper::getIDFromName(instrument);
     bool shouldBypassNoteOff = false;
-    if (InstrumentMapper::isPolyphonic(instId)) {
+    if (InstrumentMapper::isSelfDecaying(instId)) {
         shouldBypassNoteOff = true; // Plucked/drone instruments: never schedule NoteOff between strikes
     } else if (ti.rawStr.find('%') != std::string::npos || nextIsNoop) {
         shouldBypassNoteOff = true; // Always bypass for NOOP/Chikari

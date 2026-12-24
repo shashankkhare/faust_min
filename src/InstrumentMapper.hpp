@@ -69,9 +69,10 @@ public:
     // Resolves absolute/relative target source file URI based on numeric ID
     static std::string getDSPPathForID(int id, const std::string& assetBasePath = "");
 
-    // Returns true for instruments where note-off should be suppressed between
-    // consecutive strikes (drone/polyphonic instruments like tanpura, sarod)
-    static bool isPolyphonic(int id);
+    // Returns true for self-decaying plucked/drone instruments (e.g. tanpura, sarod,
+    // guitar) where note-off should be suppressed between consecutive strikes.
+    // Separate from polyphony/voice count (see getVoiceCount).
+    static bool isSelfDecaying(int id);
 
     // Returns true for sustained monophonic instruments (flute, violin, bansuri)
     // where notes should connect legato without re-articulating the gate.
