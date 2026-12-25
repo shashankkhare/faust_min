@@ -132,12 +132,31 @@ trapezoidBox(x) = x : fi.highpass(2, 155.0) <: (
     fi.resonbp(4800.0, 4.0, 0.08)
 ) :> _;
 
-// Subtle sympathetic shimmer of the remaining ~97 un-struck strings coupled across the tabli
-sympatheticHalo(x) = x : fi.highpass(1, 650.0) : fi.lowpass(1, 5500.0)
-                   : (+ ~ (de.delay(2048, int(0.0137 * ma.SR)) : fi.allpass_fcomb(1024, 211.0, 0.5) : *(0.24)))
-                   : *(0.15);
+// Tuned sympathetic string feedback coupled across the tabli:
+//   - 0.5x (sub-octave, range-gated to >= 130 Hz): warm 2nd-harmonic bloom
+//   - 1.0x (unison course across adjacent bridges)
+//   - 2.0x (octave above)
+//   - 3.0x (octave + fifth / 12th)
+sympString(mul, amt) = loop
+with {
+    sf     = max(100.0, min(ma.SR * 0.42, cfreq * mul));
+    dLen   = max(2.0, (ma.SR / sf) - 1.0);
+    sT60   = ba.if(gate > 0.0, 2.2, 0.080) : si.smooth(ba.tau2pole(0.010));
+    sGain  = pow(0.001, 1.0 / max(1.0, sf * sT60));
+    sLPF   = fi.lowpass(1, min(14000.0, 3200.0 + sf * 4.0));
+    loop   = (+ ~ (de.fdelay(4096, dLen) : sLPF : *(sGain))) : *(amt);
+};
 
-bodyOut = (courseOut + bridgeKnock) : trapezoidBox <: (_, sympatheticHalo) :> _;
+hasSubOctave = ba.if(cfreq * 0.5 >= 130.0, 1.0, 0.0);
+
+sympatheticStrings(x) = x : fi.highpass(1, 140.0) : fi.lowpass(1, 7500.0) <: (
+    sympString(0.5, 0.025 * hasSubOctave),
+    sympString(1.0, 0.055),
+    sympString(2.0, 0.045),
+    sympString(3.0, 0.028)
+) :> _;
+
+bodyOut = (courseOut + bridgeKnock) : trapezoidBox <: (_, sympatheticStrings) :> _;
 
 process = bodyOut
         : fi.dcblocker

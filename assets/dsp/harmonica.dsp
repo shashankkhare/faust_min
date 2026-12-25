@@ -59,9 +59,16 @@ is_trem = (style == 2);
 is_tb   = (style == 3);
 
 // --- 1. Mouth Pressure Envelope (p_m) & Vibrato ---
-att_s   = ba.if(is_tb, 0.008, 0.018);
-rel_s   = ba.if(is_tb, 0.050, 0.065);
-p_env   = en.asr(att_s, 1.0, rel_s, gate);
+// Style-specific human breath contours (ADSR instead of flat bellows sustain):
+//   0 Open Folk:    gentle singing onset & relaxed hold
+//   1 Cupped Blues: punchy push settling into a gritty draw hold
+//   2 Tremolo:      soft breathing swell for waltz/folk shimmer
+//   3 Tongue-Block: crisp percussive pop/chug tapering quickly
+att_s   = ba.if(style == 3, 0.006, ba.if(style == 1, 0.012, ba.if(style == 2, 0.032, 0.024)));
+dec_s   = ba.if(style == 3, 0.090, ba.if(style == 1, 0.120, ba.if(style == 2, 0.220, 0.160)));
+sus_lvl = ba.if(style == 3, 0.72,  ba.if(style == 1, 0.80,  ba.if(style == 2, 0.88,  0.90)));
+rel_s   = ba.if(style == 3, 0.050, ba.if(style == 1, 0.070, ba.if(style == 2, 0.095, 0.080)));
+p_env   = en.adsr(att_s, dec_s, sus_lvl, rel_s, gate);
 p_mouth = p_env * (0.12 + 0.88 * velocity); // Dynamic lung-driven pressure range
 
 // Organic breath micro-turbulence (triggers & gives authentic reedy grit)
