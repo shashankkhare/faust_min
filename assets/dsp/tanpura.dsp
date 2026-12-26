@@ -43,4 +43,4 @@ string_output = sitar_string(freq, sustain, jivari, excGain * stringGainVal, gat
 
 mix = string_output;
 softclip(x) = x / (1.0 + abs(x));
-process = mix : gourdResonator : fi.dcblocker : softclip : *(gain * 204.39098) : ma.tanh;
+process = mix : gourdResonator : fi.dcblocker : softclip : *(gain * 173.73233) : ma.tanh;

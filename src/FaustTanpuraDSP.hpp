@@ -404,7 +404,7 @@ class FaustTanpuraDSP : public dsp {
 	
 	virtual void compute(int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) {
 		FAUSTFLOAT* output0 = outputs[0];
-		float fSlow0 = (204.390976f * float(fHslider0));
+		float fSlow0 = (173.73233f * float(fHslider0));
 		float fSlow1 = float(fHslider1);
 		float fSlow2 = (fConst6 * float(fHslider2));
 		float fSlow3 = float(fHslider3);

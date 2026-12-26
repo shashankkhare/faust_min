@@ -25,6 +25,7 @@ gate        = button("gate");
 strike      = nentry("strike", 0, 0, 2, 1);
 gain        = hslider("gain", 1.0, 0, 1, 0.01);
 calibration = hslider("calibration", 0, -100, 100, 0.01);
+sympathetic = hslider("sympathetic", 1.0, 0.0, 2.0, 0.01) : si.smoo;
 
 cfreq = freq * (2.0 ^ (calibration / 1200.0));
 
@@ -156,7 +157,7 @@ sympatheticStrings(x) = x : fi.highpass(1, 140.0) : fi.lowpass(1, 7500.0) <: (
     sympString(3.0, 0.028)
 ) :> _;
 
-bodyOut = (courseOut + bridgeKnock) : trapezoidBox <: (_, sympatheticStrings) :> _;
+bodyOut = (courseOut + bridgeKnock) : trapezoidBox <: (_, (sympatheticStrings : *(sympathetic))) :> _;
 
 process = bodyOut
         : fi.dcblocker

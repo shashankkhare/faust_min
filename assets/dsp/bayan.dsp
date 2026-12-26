@@ -60,7 +60,7 @@ gain     = hslider("gain",     0.8,   0,  1,   0.01);
 velocity = hslider("velocity", 1.0,   0,  1,   0.01);
 gate     = button("gate");
 strike   = hslider("strike",   0,     0,  4,   1);
-meend_inc_freq = hslider("meend_inc_freq", 2.0, 0.0, 12.0, 0.01); // Semitones to bend up
+meend_inc_freq = hslider("meend_inc_freq", 3.5, 0.0, 12.0, 0.01); // Semitones to bend up
 eccentricity = hslider("eccentricity", 1.02, 1.0, 1.05, 0.001); // Syahi Mode Splitting Ratio
 bowl_radius  = hslider("bowl_radius", 0.12, 0.05, 0.20, 0.01);  // Meters
 bowl_volume  = hslider("bowl_volume", 0.01, 0.005, 0.05, 0.001); // Cubic Meters
@@ -77,15 +77,16 @@ is_open = (int_strike == 0) | (int_strike == 3);
 is_closed = (int_strike == 1) | (int_strike == 2) | (int_strike == 4);
 
 // =====================================================
-// Exciter
+// Exciter (dagu-style: clean impulse + subtle soft palm noise)
 // =====================================================
 att = ba.if(is_open, 0.002, 0.001);
-rel = ba.if(is_open, 0.02,  0.010);
+rel = ba.if(is_open, 0.016, 0.008);
 env = en.ar(att, rel, gate);
+strike_impulse = gate : ba.impulsify * velocity;
 exciter_noise = no.noise * env * velocity;
 
-exciter_open = exciter_noise : fi.lowpass(2, 600.0) * 1.5;
-exciter_closed = exciter_noise : fi.highpass(2, 200.0) : fi.lowpass(2, 3000.0) * 1.5;
+exciter_open = strike_impulse + (exciter_noise : fi.lowpass(2, 400.0) * 0.35);
+exciter_closed = (strike_impulse * 0.6) + (exciter_noise : fi.highpass(2, 220.0) : fi.lowpass(2, 2600.0) * 0.5);
 exciter = ba.if(is_open, exciter_open, exciter_closed);
 
 // =====================================================
@@ -93,12 +94,12 @@ exciter = ba.if(is_open, exciter_open, exciter_closed);
 // =====================================================
 smoothedFreq = freq : si.smoo;
 
-// The wrist presses in over ~80ms after a Ghe strike
-meend_env = en.ar(0.08, 0.3, gate) * ba.if(int_strike == 0, 1.0, 0.0);
+// The wrist presses in over ~45ms while the Ghe body is still rich and blooms smoothly
+meend_env = en.ar(0.045, 0.45, gate) * ba.if(int_strike == 0, 1.0, 0.0);
 
-// Pitch bends upward by 'meend_inc_freq' semitones (scaled by velocity)
+// Pitch bends upward by 'meend_inc_freq' semitones (gentle velocity floor so soft Ghe still sings)
 meend_target_mult = pow(2.0, meend_inc_freq / 12.0);
-meend_multiplier = 1.0 + (meend_env * (meend_target_mult - 1.0) * velocity);
+meend_multiplier = 1.0 + (meend_env * (meend_target_mult - 1.0) * (0.55 + 0.45 * velocity));
 active_freq = smoothedFreq * meend_multiplier;
 
 // =====================================================
@@ -131,20 +132,20 @@ rho_ke = 0.85;  // Slightly more ring than Ka for Ke edge snap
 
 fb_gain = ba.selectn(5, int_strike, rho_open, rho_closed, rho_tit, rho_ghi, rho_ke);
 
-// Maintain higher cutoff to prevent unnatural high-frequency choking
-damping_cutoff = ba.if(is_open, 2000.0, 800.0) + (velocity * 1500.0);
+// Maintain higher cutoff for warm copper-bowl bloom on open Ghe
+damping_cutoff = ba.if(is_open, 2400.0, 900.0) + (velocity * 1500.0);
 damping_filter = fi.lowpass(1, damping_cutoff);
 
-wgA = exciter : (+ : de.fdelay(4096, target_delay_A)) ~ (damping_filter : *(fb_gain));
-wgB = exciter : (+ : de.fdelay(4096, target_delay_B)) ~ (damping_filter : *(fb_gain));
+wgA = exciter : (+ : de.fdelay3(4096, target_delay_A)) ~ (damping_filter : *(fb_gain));
+wgB = exciter : (+ : de.fdelay3(4096, target_delay_B)) ~ (damping_filter : *(fb_gain));
 
-syahi_waveguide = (wgA + wgB) * 0.5;
+syahi_waveguide = (wgA + wgB) * 0.25;
 
 // =====================================================
 // Maidan Resonators (Inharmonic Goatskin Bessel Modes)
 // =====================================================
 // Bessel ratios approx: 1.59, 2.13, 2.29, 2.65
-myResonator(f, t, g, x) = x * 0.002 : + ~ (conv) : * (g)
+myResonator(f, t, g, x) = x * 0.01 : + ~ (conv) : * (g)
 with {
     r = pow(0.001, 1.0 / (max(0.001, t) * ma.SR));
     omega = 2.0 * ma.PI * f / ma.SR;
@@ -165,8 +166,8 @@ maidan_g4 = 0.2;
 mt_open = 0.15 + (velocity * 0.25) + (((200.0 - active_freq)/150.0) * 0.15);
 mt_base = ba.selectn(5, int_strike, mt_open, 0.03, 0.01, mt_open * 0.7, 0.05);
 
-// The wrist pressing into the drum heavily dampens the bare goatskin.
-maidan_damping = 1.0 - (meend_env * 0.85); // Kills up to 85% of ringing at peak pressure
+// The wrist pressing into the drum partially dampens the bare goatskin while keeping overtones audible on small speakers.
+maidan_damping = 1.0 - (meend_env * 0.45); // Kills up to 45% of ringing at peak pressure
 mt = mt_base * maidan_damping;
 
 maidan_bank = myResonator(active_freq * 1.593, mt * 0.8, maidan_g1, exciter) +
@@ -188,17 +189,17 @@ maidan_mix = ba.selectn(5, int_strike, 0.5, 0.8, 0.20, 0.6, 0.9);
 // The entire vibrating membrane (Syahi + Maidan) displaces air into the bowl cavity.
 membrane_mix = (syahi_waveguide * syahi_mix) + (maidan_bank * maidan_mix);
 bowl_freq = helmholtz_freq(bowl_radius, bowl_volume);
-bowl_resonance = membrane_mix : fi.resonbp(bowl_freq, 2.0, 1.5) : fi.lowpass(2, 300.0);
+bowl_resonance = membrane_mix : fi.resonbp(bowl_freq, 1.4, 1.2) : fi.lowpass(2, 360.0);
 
 // =====================================================
 // Final Mix & Output
 // =====================================================
-// We hear direct radiation from the skin + radiation out of the bowl
-bayan_raw = membrane_mix + (bowl_resonance * 0.9);
+// We hear direct radiation from the skin + subtle air-cavity cushion
+bayan_raw = membrane_mix + (bowl_resonance * 0.35);
 
 dynamicDrive = ba.selectn(5, int_strike, 1.2, 1.5, 0.5, 1.0, 1.6);
 // 25 Hz 2nd-order high-pass removes sub-sonic membrane/bowl energy that would
 // otherwise waste headroom and overdrive small speakers. The output trim is
 // scaled so that gain=1 / velocity=1 peaks below unity (no clipping).
-process = (bayan_raw * dynamicDrive * 4.0 : fi.highpass(2, 25.0) : ma.tanh) * gain * 1.55
+process = (bayan_raw * dynamicDrive * 4.0 : fi.highpass(2, 25.0) : ma.tanh : fi.lowpass(2, 950.0)) * gain * 1.55
         : min(0.99) : max(-0.99);

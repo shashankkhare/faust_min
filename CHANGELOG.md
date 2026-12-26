@@ -1,3 +1,18 @@
+## 0.8.3
+
+* **Bayan Physical Model (`bayan.dsp`)**:
+  * Switched exciter to a `dagu`-style clean impulse (`gate : ba.impulsify * velocity`) blended with soft low-passed palm noise for taut skin definition without hollow cardboard puff.
+  * Switched `wgA`/`wgB` delay lines from `de.fdelay` to cubic Lagrange interpolation (`de.fdelay3`) for smoother pitch sweeps during the decay tail.
+  * Added post-`tanh` `fi.lowpass(2, 950.0)` filter to remove harsh saturation crackle while preserving warmth.
+  * Balanced `syahi_waveguide` (`* 0.25`), `myResonator` input (`0.01`), and `bowl_resonance` air-cavity cushion (`Q = 1.4`, mix `0.35`).
+  * Improved *meend* response (`meend_inc_freq` default `3.5`, `en.ar(0.045, 0.45, gate)`, velocity floor `0.55 + 0.45 * velocity`, `maidan_damping` `0.45`).
+* **Dayan Physical Model (`dayan.dsp`)**:
+  * Fixed `dynamicDrive` `ba.selectn` arity from `4` to `5` (`strike = 4` / `Na` now gets its own `1.5` drive slot instead of clamping to `Tin`).
+* **Santoor Physical Model (`santoor.dsp`)**:
+  * Added `sympathetic` control slider (`0.0–2.0`, default `1.0`, smoothed) to scale sympathetic string halo per sequence, and updated `santoor.csv` calibration.
+* **Tanpura Physical Model (`tanpura.dsp`)**:
+  * Reduced output gain by 15% (`204.39098` → `173.73233`) for better ensemble balance.
+
 ## 0.8.2
 
 * **Voice-Level Parallelism in `FaustMixer`**:

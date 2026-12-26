@@ -150,8 +150,8 @@ maidanOut = myResonator(smoothedFreq * 1.000, 2.5, mg1, exciter) +
 // Mix
 dayan = syahiOut * syahiMix + maidanOut * maidanMix;
 
-// Dynamic Drive (per-strike base with velocity boost)
-dynamicDrive = ba.selectn(4, strike, 1.0, 2.0, 1.2, 1.3) * (1.0 + velocity * 0.2);
+// Dynamic Drive (per-strike base with velocity boost: Tun, tk, Tit, Tin, Na)
+dynamicDrive = ba.selectn(5, strike, 1.0, 2.0, 1.2, 1.3, 1.5) * (1.0 + velocity * 0.2);
 
 // Final Stage
 // 25 Hz 2nd-order high-pass removes sub-sonic membrane energy that would
