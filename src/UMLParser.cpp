@@ -169,6 +169,7 @@ UMLSequence UMLParser::parse(const std::string& name, const std::string& input, 
     std::stringstream ss(input);
     std::string line;
     std::string notesSection;
+    std::map<std::string, double> rawCustomNoteMap;
     int grid = 4;
     // --- Pass 1: Header Parsing ---
     while (std::getline(ss, line)) {
@@ -194,6 +195,39 @@ UMLSequence UMLParser::parse(const std::string& name, const std::string& input, 
             else if (key == "grid") grid = std::stoi(val);
             else if (key == "instrument") {
                 seq.instrument = val;
+            }
+            else if (key == "note_map" || key == "scale") {
+                std::stringstream nss(val);
+                std::string pairStr;
+                while (std::getline(nss, pairStr, ',')) {
+                    auto eq = pairStr.find('=');
+                    if (eq == std::string::npos) continue;
+                    std::string nKey = pairStr.substr(0, eq);
+                    std::string nVal = pairStr.substr(eq + 1);
+                    auto trimStr = [](std::string& s) {
+                        size_t start = s.find_first_not_of(" \t\r\n");
+                        if (start == std::string::npos) { s.clear(); return; }
+                        size_t end = s.find_last_not_of(" \t\r\n");
+                        s = s.substr(start, end - start + 1);
+                    };
+                    trimStr(nKey);
+                    trimStr(nVal);
+                    if (nKey.empty() || nVal.empty()) continue;
+                    try {
+                        auto slash = nVal.find('/');
+                        double parsedVal = 0.0;
+                        if (slash != std::string::npos && slash > 0) {
+                            double num = std::stod(nVal.substr(0, slash));
+                            double den = std::stod(nVal.substr(slash + 1));
+                            if (den > 0.0) parsedVal = num / den;
+                        } else {
+                            parsedVal = std::stod(nVal);
+                        }
+                        if (parsedVal > 0.0) {
+                            rawCustomNoteMap[nKey] = parsedVal;
+                        }
+                    } catch (...) {}
+                }
             }
             else if (key == "parameters") {
                 std::stringstream pss(val);
@@ -254,6 +288,13 @@ UMLSequence UMLParser::parse(const std::string& name, const std::string& input, 
     } else if (seq.instrumentID == -1 && seq.instrument.empty()) {
         seq.instrumentID = 10; // Flute fallback if missing headers
         seq.instrument = "flute";
+    }
+
+    // Store custom note_map entries directly:
+    // values < 10.0 are relative multipliers (multiplied by baseFreq at resolution time);
+    // values >= 10.0 are fixed frequencies in Hz.
+    if (!rawCustomNoteMap.empty()) {
+        seq.customNoteRatios = rawCustomNoteMap;
     }
 
     double samplesPerGrid = (60.0 / seq.bpm) * sampleRate / grid;
@@ -429,11 +470,11 @@ UMLSequence UMLParser::parse(const std::string& name, const std::string& input, 
             if (seq.notation == "XSAMPA" || seq.notation == "xsampa" || seq.notation == "Xsampa") {
                 handleXSampaToken(ti, sampleOffset, durationSamples, j, tokenItems, seq.events, sampleRate);
             } else if (ti.hasCompositeNotes) {
-                handleCompositeNote(ti, sampleOffset, durationSamples, seq.notation, seq.baseFreq, seq.instrument, j, tokenItems, samplesPerGrid, sampleRate, seq.events);
+                handleCompositeNote(ti, sampleOffset, durationSamples, seq.notation, seq.baseFreq, seq.instrument, j, tokenItems, samplesPerGrid, sampleRate, seq.events, &seq.customNoteRatios);
             } else if (InstrumentMapper::isPercussionID(seq.instrumentID) || InstrumentMapper::getInstrumentClass(seq.instrumentID) == "Ambience") {
                 handlePercussionToken(ti.noteName, velocityScalar, sampleOffset, durationSamples, seq.notation, seq.baseFreq, seq.instrument, seq.events, ti.strikeVal);
             } else {
-                handlePitchedToken(ti, velocityScalar, sampleOffset, durationSamples, seq.notation, seq.baseFreq, seq.instrument, samplesPerGrid, sampleRate, j, tokenItems, triggers, seq.events);
+                handlePitchedToken(ti, velocityScalar, sampleOffset, durationSamples, seq.notation, seq.baseFreq, seq.instrument, samplesPerGrid, sampleRate, j, tokenItems, triggers, seq.events, &seq.customNoteRatios);
             }
 
             if (hasStopStop) {
@@ -448,7 +489,7 @@ UMLSequence UMLParser::parse(const std::string& name, const std::string& input, 
                     restEv.frequency = -1.0f;
                 } else {
                     std::string targetNote = ti.noteName;
-                    restEv.frequency = static_cast<float>(getFrequency(targetNote, seq.notation, seq.baseFreq, seq.instrument));
+                    restEv.frequency = static_cast<float>(getFrequency(targetNote, seq.notation, seq.baseFreq, seq.instrument, &seq.customNoteRatios));
                 }
                 seq.events.push_back(restEv);
             }
@@ -475,7 +516,7 @@ UMLSequence UMLParser::parse(const std::string& name, const std::string& input, 
             std::string targetNote = ti.noteName;
             auto pipePos = targetNote.find('|');
             if (pipePos != std::string::npos) targetNote = targetNote.substr(0, pipePos);
-            float freq = static_cast<float>(getFrequency(targetNote, seq.notation, seq.baseFreq, seq.instrument));
+            float freq = static_cast<float>(getFrequency(targetNote, seq.notation, seq.baseFreq, seq.instrument, &seq.customNoteRatios));
             float midiPitch = freq > 0.0f ? 69.0f + 12.0f * log2f(freq / 440.0f) : 0.0f;
             float vel = (float)ti.controlParam / 9.0f;
 
@@ -696,7 +737,8 @@ void UMLParser::handlePitchedToken(const TokenItem& ti, float velocityScalar, lo
                                    const std::string& notation, double baseFreq, const std::string& instrument,
                                    double samplesPerGrid, double sampleRate, size_t nextTokenIndex, 
                                    const std::vector<TokenItem>& tokenItemsArray, 
-                                   const std::vector<std::pair<OpType, long>>& triggers, std::vector<UMLEvent>& outEvents) {
+                                   const std::vector<std::pair<OpType, long>>& triggers, std::vector<UMLEvent>& outEvents,
+                                   const std::map<std::string, double>* customRatios) {
     
     std::vector<std::string> notes;
     std::stringstream ss(ti.noteName);
@@ -708,7 +750,7 @@ void UMLParser::handlePitchedToken(const TokenItem& ti, float velocityScalar, lo
     if (notes.empty()) return;
 
     for (const auto& noteStr : notes) {
-        float freq = static_cast<float>(getFrequency(noteStr, notation, baseFreq, instrument));
+        float freq = static_cast<float>(getFrequency(noteStr, notation, baseFreq, instrument, customRatios));
         
         if (!ti.isGlideTarget) {
             UMLEvent noteEv;
@@ -742,7 +784,7 @@ void UMLParser::handlePitchedToken(const TokenItem& ti, float velocityScalar, lo
             }
             if (targetIdx < tokenItemsArray.size() && tokenItemsArray[targetIdx].type == TokenType::NoteWithControl) {
                 std::string tNote = tokenItemsArray[targetIdx].noteName;
-                float tFreq = (float)getFrequency(tNote, notation, baseFreq, instrument);
+                float tFreq = (float)getFrequency(tNote, notation, baseFreq, instrument, customRatios);
                 float tVel = (float)tokenItemsArray[targetIdx].controlParam / 9.0f;
                 
                 // FreqGlide: ramp pitch to next note (strikeVal=1 marks chained pass-through swara)
@@ -835,7 +877,7 @@ void UMLParser::handlePitchedToken(const TokenItem& ti, float velocityScalar, lo
         } else {
             // Ensure automatic note-offs explicitly target this specific frequency
             std::string targetNote = notes[0];
-            offEv.frequency = static_cast<float>(getFrequency(targetNote, notation, baseFreq, instrument));
+            offEv.frequency = static_cast<float>(getFrequency(targetNote, notation, baseFreq, instrument, customRatios));
         }
 
         outEvents.push_back(offEv);
@@ -882,7 +924,8 @@ static double parseWesternPitch(const std::string& token) {
     return 440.0 * std::pow(2.0, (midi - 69) / 12.0);
 }
 
-double UMLParser::getFrequency(const std::string& token, const std::string& notation, double baseFreq, const std::string& instrument) {
+double UMLParser::getFrequency(const std::string& token, const std::string& notation, double baseFreq, const std::string& instrument,
+                               const std::map<std::string, double>* customRatios) {
     if (token == "%") return -1.0;
     
     // 0. Numeric Check (Direct Frequency)
@@ -929,7 +972,12 @@ double UMLParser::getFrequency(const std::string& token, const std::string& nota
     }
 
     // 3. Melodic Check on base token
-    if (notation == "22Shruti" || notation == "22shruti" || notation == "Indian" || notation == "indian") {
+    if (notation == "custom" || notation == "Custom") {
+        if (customRatios && customRatios->count(baseToken)) {
+            double v = customRatios->at(baseToken);
+            return (v < 10.0 ? (baseFreq * v) : v) * octaveScale;
+        }
+    } else if (notation == "22Shruti" || notation == "22shruti" || notation == "Indian" || notation == "indian") {
         if (shruti22Ratios.count(baseToken)) return baseFreq * shruti22Ratios.at(baseToken) * octaveScale;
     } else if (notation == "Hindustani" || notation == "hindustani" || notation == "Sargam" || notation == "sargam") {
         if (hindustaniRatios.count(baseToken)) return baseFreq * hindustaniRatios.at(baseToken) * octaveScale;
@@ -1096,7 +1144,8 @@ void UMLParser::handleVoiceToken(const TokenItem& ti, float velocityScalar, long
 void UMLParser::handleCompositeNote(const TokenItem& ti, long sampleOffset, long durationSamples,
                                     const std::string& notation, double baseFreq, const std::string& instrument,
                                     size_t nextTokenIndex, const std::vector<TokenItem>& tokenItemsArray,
-                                    double samplesPerGrid, double sampleRate, std::vector<UMLEvent>& outEvents) {
+                                    double samplesPerGrid, double sampleRate, std::vector<UMLEvent>& outEvents,
+                                    const std::map<std::string, double>* customRatios) {
     std::vector<std::string> subNotes;
     std::stringstream ss(ti.noteName);
     std::string item;
@@ -1119,7 +1168,7 @@ void UMLParser::handleCompositeNote(const TokenItem& ti, long sampleOffset, long
             rem = rem.substr(1);
         }
 
-        float freq = static_cast<float>(getFrequency(rem, notation, baseFreq, instrument));
+        float freq = static_cast<float>(getFrequency(rem, notation, baseFreq, instrument, customRatios));
         float amp = static_cast<float>(subControl) / 9.0f;
 
         UMLEvent noteEv;

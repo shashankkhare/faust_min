@@ -18,7 +18,8 @@ Control the temporal layout, timing, and orchestration of the sequence.
 
 | Parameter | Type | Description |
 |---|---|---|
-| `notation` | `Indian` / `Western` | Notation system. Default: `Indian`. |
+| `notation` | `Indian` / `Hindustani` / `Western` / `custom` / `konnakol` / `XSAMPA` | Notation system. Default: `Indian`. Use `custom` with `note_map` for user-defined note names (e.g. `A, A#, Bb, B, C, ...`) mapped to frequencies or ratios relative to `basefreq`. |
+| `note_map` | `Key=Val, ...` | Custom pitch table (alias: `scale`). Used when `notation: custom`. Values `< 10.0` (decimals like `1.1892` or fractions like `3/2`) are relative multipliers applied to `basefreq` (`basefreq * val * octaveScale`); values `>= 10.0` are fixed frequencies in Hz (`val * octaveScale`). Supports `*N` / `/N` octave modifiers. |
 | `instrument` | `[Name/Code]` | Instrument identifier. Resolved via `InstrumentMapper`. See §6. |
 | `instrumentID` | `int` | Numeric instrument ID (alternative to name). |
 | `basefreq` | `Hz` | Base frequency anchor (Sa / C). Default: `261.63`. |

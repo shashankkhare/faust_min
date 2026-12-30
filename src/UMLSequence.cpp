@@ -33,6 +33,7 @@ UMLSequence::UMLSequence(const std::string& seqName, int instID, const std::stri
     this->instrument = parsed.instrument;
     this->instrumentID = parsed.instrumentID != -1 ? parsed.instrumentID : instID;
     this->initialParams = parsed.initialParams;
+    this->customNoteRatios = parsed.customNoteRatios;
     this->events = parsed.events;
     this->bpm = parsed.bpm;
     this->grid = parsed.grid;

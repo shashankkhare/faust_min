@@ -52,7 +52,8 @@ public:
 
 private:
     static void parseHeader(std::stringstream& ss, UMLSequence& seq, int& grid, std::string& notesSection);
-    static double getFrequency(const std::string& token, const std::string& notation, double baseFreq, const std::string& instrument);
+    static double getFrequency(const std::string& token, const std::string& notation, double baseFreq, const std::string& instrument,
+                               const std::map<std::string, double>* customRatios = nullptr);
     static void handlePercussionToken(const std::string& tokenNoteName, float velocityScalar, long sampleOffset, long durationSamples, 
                                      const std::string& notation, double baseFreq, const std::string& instrument, std::vector<UMLEvent>& outEvents,
                                      float strikeValFromPrefix = -1.0f);
@@ -60,7 +61,8 @@ private:
                                    const std::string& notation, double baseFreq, const std::string& instrument,
                                    double samplesPerGrid, double sampleRate, size_t nextTokenIndex, 
                                    const std::vector<TokenItem>& tokenItemsArray,
-                                   const std::vector<std::pair<OpType, long>>& triggers, std::vector<UMLEvent>& outEvents);
+                                   const std::vector<std::pair<OpType, long>>& triggers, std::vector<UMLEvent>& outEvents,
+                                   const std::map<std::string, double>* customRatios = nullptr);
     static void handleVoiceToken(const TokenItem& ti, float velocityScalar, long sampleOffset, long durationSamples,
                                  const std::string& notation, double baseFreq,
                                  double samplesPerGrid, size_t nextTokenIndex, const std::vector<TokenItem>& tokenItemsArray, std::vector<UMLEvent>& outEvents);
@@ -69,7 +71,8 @@ private:
     static void handleCompositeNote(const TokenItem& ti, long sampleOffset, long durationSamples,
                                     const std::string& notation, double baseFreq, const std::string& instrument,
                                     size_t nextTokenIndex, const std::vector<TokenItem>& tokenItemsArray,
-                                    double samplesPerGrid, double sampleRate, std::vector<UMLEvent>& outEvents);
+                                    double samplesPerGrid, double sampleRate, std::vector<UMLEvent>& outEvents,
+                                    const std::map<std::string, double>* customRatios = nullptr);
 
     static const std::map<std::string, double> shruti22Ratios;
     static const std::map<std::string, double> hindustaniRatios;

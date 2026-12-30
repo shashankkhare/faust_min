@@ -71,6 +71,7 @@ class UMLSequence {
 public:
     std::string name;
     std::map<std::string, double> initialParams;
+    std::map<std::string, double> customNoteRatios;
     std::string notation = "scientific";
     std::string execType = "static";
     std::string linkedTrack = ""; // Cross-link to share DSP instance
@@ -114,6 +115,7 @@ public:
 
     UMLSequence(const UMLSequence& other)
         : name(other.name), events(other.events), initialParams(other.initialParams),
+          customNoteRatios(other.customNoteRatios),
           notation(other.notation), execType(other.execType), bpm(other.bpm), grid(other.grid),
           baseFreq(other.baseFreq), gain(other.gain), totalDurationSamples(other.totalDurationSamples),
           instrument(other.instrument), instrumentID(other.instrumentID), umlData(other.umlData),
@@ -127,6 +129,7 @@ public:
             name = other.name;
             events = other.events;
             initialParams = other.initialParams;
+            customNoteRatios = other.customNoteRatios;
             notation = other.notation;
             execType = other.execType;
             bpm = other.bpm;
