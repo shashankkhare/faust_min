@@ -127,7 +127,7 @@ void playSequenceGroup(FaustMixer& mixer, SequenceOrchestrator& orch, SequenceGr
         int id = seqPair.second->instrumentID;
         int targetTrack = melodyTrack;
         // Background (ambient/drone/accompaniment/harmony/bass)
-        if (id == 11 || id == 19 || id == 27 || id == 34 || id == 41 || id == 42 ||
+        if (id == 11 || id == 19 || id == 27 || id == 34 || id == 41 || id == 42 || id == 58 ||
             (id == 54 && group.name == "Sarod & Harmonium — Raag Yaman") ||
             seqPair.first.find("Cello") != std::string::npos ||
             seqPair.first.find("ViolinH") != std::string::npos) {
@@ -1122,29 +1122,80 @@ int main(int argc, char* argv[]) {
             group.backgroundTrackWeight = 0.8f;
             duration = -1;
         } else if (selection == 7) {
-            group.name = "Indian Folk (Dholak Percussion)";
-            
-            std::string umlDholak = 
+            group.name = "Indian Folk (Traditional Lavani: Benjo + Dholak + Ghungroo)";
+            group.backgroundTrackWeight = 0.55f;
+
+            // Traditional swaying Maharashtrian Lavani (108 BPM, 8-beat Keherwa/Dhumali)
+            // Classic Lavani theka: Dha _ Ge Na | Ti _ Ka Dhin (with bouncy syncopated Ge meend)
+            std::string umlDholakBayan =
                 "grid: 4\n"
-                "bpm: 120\n"
-                "basefreq: 110.0\n"
-                "instrument: dholak\n"
-                "freq_right: 165.0\n"
+                "bpm: 108\n"
+                "basefreq: 100.0\n"
+                "instrument: dholak_bayan\n"
                 "\n"
-                "Dha _ Ge _ Na _ Ti _ Na _ Ke _ Dhin _ Na _ "
-                "Dha _ Ge _ Na _ Ti _ Na _ Ke _ Dhin _ Na _ "
-                "Dha _ Ge _ Na _ Ti _ Na _ Ke _ Dhin _ Na _ "
-                "Dha _ Ge _ Na _ Ti _ Na _ Ke _ Dhin _ Na _ "
-                "Dha _ Na Ti Dha _ Na Ti Na _ Ke Dhin Na _ Ti _ "
-                "Dha _ Na Ti Dha _ Na Ti Na _ Ke Dhin Na _ Ti _ "
-                "Dha _ Na Ti Dha _ Na Ti Na _ Ke Dhin Na _ Ti _ "
-                "Dha _ Na Ti Dha _ Na Ti Na _ Ke Dhin Na _ Ti _ "
-                "Dha Na Ge Na Dha Na Ti _ Na Ti Ke Ti Na Ti Dha _ "
-                "Dha Na Ge Na Dha Na Ti _ Na Ti Ke Ti Na Ti Dha _ "
-                "Dha Na Ge Na Dha Na Ti _ Na Ti Ke Ti Na Ti Dha _ "
-                "Dha Na Ge Na Dha Na Ti _ Na Ti Ke Ti Na Ti Dha _";
-                
-            group.sequences.push_back({"Dholak", std::make_shared<UMLSequence>("Dholak", 37, umlDholak)});
+                "Ge _ _ Ge _ _ _ _ _ _ Ka _ Ge _ _ _ "
+                "Ge _ _ Ge _ _ _ _ _ _ Ka _ Ge _ _ _ "
+                "Ge _ _ Ge _ _ _ _ _ _ Ka _ Ge _ Ge _ "
+                "Ge _ _ Ge _ _ _ _ _ _ Ka _ Ge _ _ _ "
+                "Ge _ _ Ge _ _ _ _ _ _ Ka _ Ge _ _ _ "
+                "Ge _ _ Ge _ _ _ _ _ _ Ka _ Ge _ _ _ "
+                "Ge _ _ Ge _ _ _ _ _ _ Ka _ Ge _ Ge _ "
+                "Ge _ _ Ge _ _ _ _ _ _ Ka _ Ge _ _ _";
+
+            // Right head (Dholak Dayan, 300 Hz): crisp Lavani chanti Na/Ti swing
+            std::string umlDholakDayan =
+                "grid: 4\n"
+                "bpm: 108\n"
+                "basefreq: 300.0\n"
+                "instrument: dholak_dayan\n"
+                "\n"
+                "Na _ _ _ Na _ Ti _ Na _ _ _ Na _ Ti _ "
+                "Na _ _ _ Na _ Ti _ Na _ Ti Na _ Ti _ _ "
+                "Na _ _ _ Na _ Ti _ Na _ _ _ Na _ Ti _ "
+                "Na _ _ _ Na _ Ti _ Na _ Ti Na _ Ti _ _ "
+                "Na _ _ _ Na _ Ti _ Na _ _ _ Na _ Ti _ "
+                "Na _ _ _ Na _ Ti _ Na _ Ti Na _ Ti _ _ "
+                "Na _ _ _ Na _ Ti _ Na _ _ _ Na _ Ti _ "
+                "Na _ _ _ Na _ Ti _ Na _ Ti Na _ Ti _ _";
+
+            // Ghungroo (6-bead brass ankle bells): graceful Lavani footwork on Sam & Khali
+            std::string umlGhungroo =
+                "grid: 4\n"
+                "bpm: 108\n"
+                "basefreq: 500.0\n"
+                "instrument: ghungroo\n"
+                "\n"
+                "X _ _ _ _ _ _ _ X _ _ _ _ _ _ _ "
+                "X _ _ _ _ _ X _ X _ _ _ _ _ _ _ "
+                "X _ _ _ _ _ _ _ X _ _ _ _ _ _ _ "
+                "X _ _ _ _ _ X _ X _ X _ _ _ _ _ "
+                "X _ _ _ X _ _ _ X _ _ _ X _ _ _ "
+                "X _ _ _ X _ X _ X _ _ _ _ _ _ _ "
+                "X _ _ _ X _ _ _ X _ _ _ X _ _ _ "
+                "X _ _ _ X _ X _ X _ X _ _ _ _ _";
+
+            // Indian Benjo (ID 59, G4=392 Hz): traditional expressive Lavani melody (Pahadi/Yaman flavor)
+            std::string umlBenjo =
+                "grid: 4\n"
+                "bpm: 108\n"
+                "basefreq: 392.0\n"
+                "instrument: benjo\n"
+                "\n"
+                "G4 _ _ A4 B4 _ D5 _ E5 _ D5 B4 A4 _ _ _ "
+                "A4 _ B4 D5 B4 _ A4 G4 E4 _ G4 _ _ _ _ _ "
+                "G4 _ _ A4 B4 _ D5 _ E5 _ G5 E5 D5 _ _ _ "
+                "E5 _ D5 B4 A4 _ B4 A4 G4 _ _ _ _ _ _ _ "
+                "D5 _ _ E5 G5 _ G5 _ A5 _ G5 E5 D5 _ _ _ "
+                "E5 _ G5 E5 D5 _ B4 A4 B4 _ D5 _ _ _ _ _ "
+                "D5 _ E5 D5 B4 _ A4 G4 A4 _ B4 D5 B4 _ A4 _ "
+                "G4 _ A4 B4 A4 _ G4 E4 G4 _ _ _ _ _ _ _";
+
+            group.sequences.push_back({"DholakBayan", std::make_shared<UMLSequence>("DholakBayan", 56, umlDholakBayan)});
+            group.sequences.push_back({"DholakDayan", std::make_shared<UMLSequence>("DholakDayan", 57, umlDholakDayan)});
+            group.sequences.push_back({"Ghungroo", std::make_shared<UMLSequence>("Ghungroo", 58, umlGhungroo)});
+            group.sequences.push_back({"Benjo", std::make_shared<UMLSequence>("Benjo", 59, umlBenjo)});
+            group.percussionTrackWeight = 0.55f;
+            group.melodyTrackWeight = 1.0f;
             duration = -1;
         } else if (selection == 8) {
             group.name = "Punjabi Folk (Dhol Percussion)";
@@ -1171,6 +1222,105 @@ int main(int argc, char* argv[]) {
 
             group.sequences.push_back({"Dhol", std::make_shared<UMLSequence>("Dhol", 38, umlDhol)});
             duration = -1;
+        } else if (selection == 95) {
+            group.name = "Ektara Audition (All 4 Strike Modes: 0=Drone, 1=Squeeze, 2=Muted, 3=Bounce)";
+            std::string umlEktara =
+                "grid: 4\n"
+                "bpm: 104\n"
+                "basefreq: 196.0\n"
+                "notation: Hindustani\n"
+                "instrument: ektara\n"
+                // Part 1: strike=0 (Steady Baul open drone pulse)
+                "70Sa. 70Sa. 70Sa. 70Sa. 70Sa 70Sa 70Sa. 70Sa.\n"
+                // Part 2: strike=1 (Deep bamboo squeeze 'boing' groove)
+                "81Sa. 70Sa. 81Sa. 70Sa. 81Sa. 81Sa. 70Sa... _\n"
+                // Part 3: strike=0 + strike=2 (Open + muted 'chik' folk rhythm)
+                "70Sa 82Sa 70Sa 82Sa 70Sa 82Sa 81Sa. 70Sa 82Sa 70Sa 82Sa 81Sa...\n"
+                // Part 4: strike=3 (Elastic bounce accents)
+                "83Sa.. 70Sa. 83Sa.. 70Sa. 83Sa.... _\n";
+
+            group.sequences.push_back({"Ektara", std::make_shared<UMLSequence>("Ektara", 65, umlEktara)});
+            duration = 14;
+        } else if (selection == 96) {
+            group.name = "Sarangi Audition (All 4 Strike Modes: 0=Normal, 1=Accent, 2=Intense, 3=Soft)";
+            std::string umlSarangi =
+                "grid: 4\n"
+                "bpm: 84\n"
+                "basefreq: 146.83\n"
+                "notation: Hindustani\n"
+                "instrument: sarangi\n"
+                "vibrato_depth: 0.014\n"
+                "vibrato_rate: 5.0\n"
+                // Part 1: strike=0 (Soulful normal bowed alaap with meend & gamak)
+                "70Sa*2~... 70Re*2^. 70Ga*2~... 70ma*2^. 70Pa*2~... 70Ga*2^. 70Re*2. 70Sa*2~.. _\n"
+                // Part 2: strike=1 (Crisp accented bow-bite phrases)
+                "81Sa*2 81Re*2 81Ga*2 81ma*2 81Pa*2 81Dha*2 81Ni*2 81Sa*4.. _\n"
+                // Part 3: strike=2 (Intense sul ponticello upper-register vocal projection)
+                "82Pa*2~.. 82Dha*2^. 82Ni*2~.. 82Sa*4~... 82Ni*2^. 82Dha*2. 82Pa*2~.. _\n"
+                // Part 4: strike=3 (Soft whispering sul tasto with taraf halo)
+                "63Ga*2~... 63Re*2^. 63Sa*2~..... _\n";
+
+            group.sequences.push_back({"Sarangi", std::make_shared<UMLSequence>("Sarangi", 64, umlSarangi)});
+            duration = 19;
+        } else if (selection == 97) {
+            group.name = "Mandolin Audition (All 4 Strike Modes: 0=Pick, 1=Chop, 2=Tremolo, 3=Dolce)";
+            std::string umlMandolin =
+                "grid: 4\n"
+                "bpm: 108\n"
+                "notation: Western\n"
+                "instrument: mandolin\n"
+                // Part 1: strike=0 (Normal plectrum pick arpeggio — upper octave sweet spot)
+                "70G4 70D5 70G5 70B5 70D6 70B5 70G5 70D5 70G5 70B5 70D6 70G6 70D6.. _ _\n"
+                // Part 2: strike=1 (Palm-muted percussive chop)
+                "81G4 _ 81D5 _ 81G5 _ 81D5 _ 81G4 _ 81D5 _ 81G5 _ 81D5 _\n"
+                // Part 3: strike=2 (Sustained rapid tremolo)
+                "72G5... 72A5... 72B5... 72D6... 72C6... 72B5... 72A5... 72G5..... _\n"
+                // Part 4: strike=3 (Soft / dolce sul tasto)
+                "73G4. 73B4. 73D5. 73G5. 73B5. 73G5. 73D5. 73G4... _\n";
+
+            group.sequences.push_back({"Mandolin", std::make_shared<UMLSequence>("Mandolin", 63, umlMandolin)});
+            duration = 14;
+        } else if (selection == 98) {
+            group.name = "Shehnai Audition (Raag Bhupali Mangal)";
+            // Expressive Raag Bhupali (C D E G A C) phrase with meend (^) and gamak/vibrato (~)
+            std::string umlShehnai =
+                "grid: 4\n"
+                "bpm: 92\n"
+                "basefreq: 523.25\n"
+                "instrument: shehnai\n"
+                "vibrato_depth: 0.016\n"
+                "vibrato_rate: 5.4\n"
+                "\n"
+                "// First 8 bars: strike=0 (warm normal), Pause, Next 8 bars: strike=2 (blazing overblown)\n"
+                "70C4~... 70D4. 70E4~... 70G4. 70A4~... 70G4. 70E4^ 70D4. 70C4~... _ _ _ _ _ _ _ _ "
+                "72C4~... 72D4. 72E4~... 72G4. 72A4~... 72G4. 72E4^ 72D4. 72C4~... _ _ _ _ _ _ _ _";
+            group.sequences.push_back({"Shehnai", std::make_shared<UMLSequence>("Shehnai", 62, umlShehnai)});
+            group.melodyTrackWeight = 1.0f;
+            group.percussionTrackWeight = 0.0f;
+            group.backgroundTrackWeight = 0.0f;
+            duration = 20;
+        } else if (selection == 99) {
+            group.name = "The Good, the Bad and the Ugly (Whistling)";
+            // Iconic Ennio Morricone coyote/whistle theme in D minor (104 BPM)
+            // Motif: A5-D6-A5-D6-A5 ... F5-G5-D5 ... A5-D6-A5-D6-A5 ... F5-G5-C6 ...
+            //        A5-D6-A5-D6-A5 ... F5-E5-D5-C5-A4 ...
+            std::string umlWhistle =
+                "grid: 4\n"
+                "bpm: 104\n"
+                "basefreq: 880.0\n"
+                "instrument: whistle\n"
+                "vibrato_depth: 0.025\n"
+                "vibrato_rate: 5.8\n"
+                "\n"
+                "A5 D6 A5 D6 A5~.... F5. G5. D5~....... "
+                "A5 D6 A5 D6 A5~.... F5. G5. C6~....... "
+                "A5 D6 A5 D6 A5~.... F5. E5. D5~.... C5~.. A4~.. "
+                "A5 D6 A5 D6 A5~.... F5. G5. D5~.......";
+            group.sequences.push_back({"Whistle", std::make_shared<UMLSequence>("Whistle", 60, umlWhistle)});
+            group.melodyTrackWeight = 1.0f;
+            group.percussionTrackWeight = 0.0f;
+            group.backgroundTrackWeight = 0.0f;
+            duration = 20;
         } else if (selection == 10) {
             group.name = "Sarod & Harmonium — Raag Yaman";
             
@@ -1676,7 +1826,7 @@ int main(int argc, char* argv[]) {
             std::cout << "Invalid selection. Please try again." << std::endl;
         }
 
-        if (selection >= 1 && selection <= 16 && selection != 9) {
+        if ((selection >= 1 && selection <= 16 && selection != 9) || selection == 95 || selection == 96 || selection == 97 || selection == 98 || selection == 99) {
             if (timeoutSec > 0) duration = timeoutSec;
             playSequenceGroup(mixer, orch, group, duration);
         }

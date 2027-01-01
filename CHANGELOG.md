@@ -1,3 +1,13 @@
+## 0.8.4
+
+* **12 New Physically Modeled Instruments (IDs `56–67`)**:
+  * **Indian Folk & Classical Percussion**: `dholak_bayan` (56), `dholak_dayan` (57), `ghungroo` (58), `clap` (61 — Peltola 2007 2-pole palm resonator + Repp 1987 2.5 kHz notch + hall echo), `manjira` (66 — open/closed bronze hand cymbals), and `kartal` (67 — hardwood clapper + brass jingle zills).
+  * **Plucked Strings**: `benjo` (59 — Indian bulbul tarang with melodic/jhala courses), `mandolin` (63 — paired double-course archtop with `strike 0–3` pick/chop/tremolo/dolce & `detune` 0–10 cents), and `ektara` (65 — Baul single-string gourd lute with `strike 0–3` drone/bamboo squeeze/muted/bounce).
+  * **Sustained Wind & Bowed Strings**: `whistle` (60 — Helmholtz lip-cavity whistle), `shehnai` (62 — conical quadruple-reed with `strike 0–3` legato/tongued/overblown/soft), and `sarangi` (64 — Helmholtz slip-stick bowed gut string, carved wood + goatskin body modes, and 4-string `1×/1.5×/2×/3×` sympathetic *taraf* halo).
+* **Full Gain & Pitch Calibration**:
+  * Added calibrated `.csv` gain LUTs for all 12 new instruments and chromatic `*_calibration.csv` pitch-correction tables for `shehnai`, `mandolin`, `sarangi`, and `ektara`.
+  * Registered `whistle` (60), `shehnai` (62), and `sarangi` (64) in `InstrumentMapper::isLegato`.
+
 ## 0.8.3
 
 * **Bayan Physical Model (`bayan.dsp`)**:

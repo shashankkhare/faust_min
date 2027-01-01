@@ -34,7 +34,10 @@ NAMES = {0:'dayan',1:'bayan',2:'kick',3:'snare',4:'hihat',5:'tom',6:'ride',
          35:'chougong',36:'lagnga',37:'dholak',38:'dhol',39:'guzheng',40:'erhu',
          41:'wind',42:'thunder',43:'dagu',44:'sarod',45:'santoor',46:'tumbi',
          47:'tibetanbowl',48:'ngachen',49:'mridangam',50:'ghatam',51:'panflute',
-         52:'nativeamericanflute',53:'dizi',54:'harmonium'}
+         52:'nativeamericanflute',53:'dizi',54:'harmonium',55:'harmonica',
+         56:'dholak_bayan',57:'dholak_dayan',58:'ghungroo',59:'benjo',
+         60:'whistle',61:'clap',62:'shehnai',63:'mandolin',64:'sarangi',
+         65:'ektara',66:'manjira',67:'kartal'}
 NAME_TO_ID = {v: k for k, v in NAMES.items()}
 
 # Instruments with a calibration model that supports freq_nudge correction.
@@ -63,6 +66,12 @@ MODEL_MAP = {
     48: 'ngachen', # ngachen
     49: 'mridangam',# mridangam
     50: 'ghatam',  # ghatam
+    59: 'benjo',   # benjo
+    60: 'whistle', # whistle
+    62: 'shehnai', # shehnai
+    63: 'mandolin',# mandolin
+    64: 'sarangi', # sarangi
+    65: 'ektara',  # ektara
 }
 
 

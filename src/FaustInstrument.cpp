@@ -83,6 +83,18 @@
 #include "FaustChougongDSP.hpp"
 #include "FaustLagngaDSP.hpp"
 #include "FaustDholakDSP.hpp"
+#include "FaustDholak_bayanDSP.hpp"
+#include "FaustDholak_dayanDSP.hpp"
+#include "FaustGhungrooDSP.hpp"
+#include "FaustBenjoDSP.hpp"
+#include "FaustWhistleDSP.hpp"
+#include "FaustClapDSP.hpp"
+#include "FaustShehnaiDSP.hpp"
+#include "FaustMandolinDSP.hpp"
+#include "FaustSarangiDSP.hpp"
+#include "FaustEktaraDSP.hpp"
+#include "FaustManjiraDSP.hpp"
+#include "FaustKartalDSP.hpp"
 #include "FaustDholDSP.hpp"
 #include "FaustTibetanbowlDSP.hpp"
 #include "FaustGuzhengDSP.hpp"
@@ -455,6 +467,18 @@ void FaustInstrument::loadTargetDSP() {
                 case 53: addVoice(new FaustDiziDSP()); break;
                 case 54: addVoice(new FaustHarmoniumDSP()); break;
                 case 55: addVoice(new FaustHarmonicaDSP()); break;
+                case 56: addVoice(new FaustDholak_bayanDSP()); break;
+                case 57: addVoice(new FaustDholak_dayanDSP()); break;
+                case 58: addVoice(new FaustGhungrooDSP()); break;
+                case 59: addVoice(new FaustBenjoDSP()); break;
+                case 60: addVoice(new FaustWhistleDSP()); break;
+                case 61: addVoice(new FaustClapDSP()); break;
+                case 62: addVoice(new FaustShehnaiDSP()); break;
+                case 63: addVoice(new FaustMandolinDSP()); break;
+                case 64: addVoice(new FaustSarangiDSP()); break;
+                case 65: addVoice(new FaustEktaraDSP()); break;
+                case 66: addVoice(new FaustManjiraDSP()); break;
+                case 67: addVoice(new FaustKartalDSP()); break;
                 default: addVoice(new FaustDayanDSP()); break;
             }
         }

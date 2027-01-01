@@ -94,6 +94,18 @@ std::string InstrumentMapper::getNameFromID(int id) {
         case 53: return "dizi";
         case 54: return "harmonium";
         case 55: return "harmonica";
+        case 56: return "dholak_bayan";
+        case 57: return "dholak_dayan";
+        case 58: return "ghungroo";
+        case 59: return "benjo";
+        case 60: return "whistle";
+        case 61: return "clap";
+        case 62: return "shehnai";
+        case 63: return "mandolin";
+        case 64: return "sarangi";
+        case 65: return "ektara";
+        case 66: return "manjira";
+        case 67: return "kartal";
         default: return "dayan";
     }
 }
@@ -165,6 +177,18 @@ int InstrumentMapper::getIDFromName(const std::string& name) {
     if (lowerName == "dz" || lowerName == "dizi") return 53;
     if (lowerName == "hm" || lowerName == "harmonium") return 54;
     if (lowerName == "ho" || lowerName == "harmonica" || lowerName == "mouthorgan" || lowerName == "mouth_organ") return 55;
+    if (lowerName == "dkb" || lowerName == "dholak_bayan" || lowerName == "dholakbayan") return 56;
+    if (lowerName == "dkd" || lowerName == "dholak_dayan" || lowerName == "dholakdayan") return 57;
+    if (lowerName == "gh" || lowerName == "ghungroo" || lowerName == "ghungru") return 58;
+    if (lowerName == "bj" || lowerName == "benjo" || lowerName == "indian_benjo" || lowerName == "indian_banjo" || lowerName == "bulbul_tarang") return 59;
+    if (lowerName == "wh" || lowerName == "whistle" || lowerName == "whistling") return 60;
+    if (lowerName == "cl" || lowerName == "clap" || lowerName == "handclap") return 61;
+    if (lowerName == "sh" || lowerName == "shehnai" || lowerName == "shehnahi" || lowerName == "shenai") return 62;
+    if (lowerName == "md" || lowerName == "mandolin") return 63;
+    if (lowerName == "sr" || lowerName == "sarangi") return 64;
+    if (lowerName == "ek" || lowerName == "ektara" || lowerName == "gopichand") return 65;
+    if (lowerName == "mj" || lowerName == "manjira" || lowerName == "manjeera" || lowerName == "jalra") return 66;
+    if (lowerName == "kt" || lowerName == "kartal" || lowerName == "khartal") return 67;
 
     return -1;
 }
@@ -175,13 +199,14 @@ bool InstrumentMapper::isPercussionID(int id) {
 
 bool InstrumentMapper::isMembraneophone(int id) {
     return id == 0 || id == 1 || id == 2 || id == 3 || id == 5
-        || id == 28 || id == 30 || id == 31 || id == 36 || id == 37
+        || id == 28 || id == 30 || id == 31 || id == 36 || id == 37 || id == 56 || id == 57 || id == 58
         || id == 38 || id == 43 || id == 48 || id == 49;
 }
 
 bool InstrumentMapper::isIdiophone(int id) {
     return id == 4 || id == 6 || id == 7 || id == 8 || id == 14
-        || id == 20 || id == 29 || id == 33 || id == 35 || id == 47 || id == 50;
+        || id == 20 || id == 29 || id == 33 || id == 35 || id == 47 || id == 50
+        || id == 61 || id == 66 || id == 67;
 }
 
 int InstrumentMapper::getPolyphonyVoices(int id) {
@@ -195,6 +220,9 @@ int InstrumentMapper::getPolyphonyVoices(int id) {
         case 45: return 6; // Santoor
         case 54: return 6; // Harmonium
         case 55: return 4; // Harmonica (supports chords/double-stops & clean transitions)
+        case 59: return 4; // Indian Benjo (supports fast runs & natural ring-out)
+        case 63: return 6; // Mandolin (supports fast tremolo & chords)
+        case 65: return 2; // Ektara (overlapping rhythmic drone plucks)
         default: return 1; // Monophonic by default
     }
 }
@@ -228,6 +256,9 @@ bool InstrumentMapper::isLegato(int id) {
         case 51: return true;  // Panflute
         case 52: return true;  // Native American Flute
         case 53: return true;  // Dizi
+        case 60: return true;  // Whistle
+        case 62: return true;  // Shehnai
+        case 64: return true;  // Sarangi
         default: return false;
     }
 }
@@ -241,7 +272,7 @@ std::string InstrumentMapper::getInstrumentClass(int id) {
 
 std::string InstrumentMapper::getInstrumentOrigin(int id) {
     // Indian
-    if (id == 0 || id == 1 || id == 9 || id == 10 || id == 11 || id == 17 || id == 36 || id == 37 || id == 38 || id == 44 || id == 45 || id == 46 || id == 49 || id == 50 || id == 54) return "Indian";
+    if (id == 0 || id == 1 || id == 9 || id == 10 || id == 11 || id == 17 || id == 36 || id == 37 || id == 38 || id == 44 || id == 45 || id == 46 || id == 49 || id == 50 || id == 54 || id == 56 || id == 57 || id == 58 || id == 59 || id == 62 || id == 64 || id == 65 || id == 66 || id == 67) return "Indian";
     // Chinese / East Asian
     if (id == 35 || id == 39 || id == 40 || id == 43 || id == 53) return "Chinese";
     // Japanese
@@ -321,6 +352,18 @@ std::string InstrumentMapper::getDSPPathForID(int id, const std::string& assetBa
         case 53: return base + "dizi.dsp";
         case 54: return base + "harmonium.dsp";
         case 55: return base + "harmonica.dsp";
+        case 56: return base + "dholak_bayan.dsp";
+        case 57: return base + "dholak_dayan.dsp";
+        case 58: return base + "ghungroo.dsp";
+        case 59: return base + "benjo.dsp";
+        case 60: return base + "whistle.dsp";
+        case 61: return base + "clap.dsp";
+        case 62: return base + "shehnai.dsp";
+        case 63: return base + "mandolin.dsp";
+        case 64: return base + "sarangi.dsp";
+        case 65: return base + "ektara.dsp";
+        case 66: return base + "manjira.dsp";
+        case 67: return base + "kartal.dsp";
         default: return base + "dayan.dsp";
     }
 }
@@ -383,6 +426,18 @@ float InstrumentMapper::getMeasureStart(int id) {
         case 53: return 0.050f; // Dizi — 80ms burst release
         case 54: return 0.100f; // Harmonium — 200ms ASR release
         case 55: return 0.050f; // Harmonica — 90ms ASR release
+        case 56: return 0.050f; // Dholak Bayan — 0.78s bass + meend
+        case 57: return 0.040f; // Dholak Dayan — 0.34s crisp treble
+        case 58: return 0.030f; // Ghungroo — 0.15s metallic shimmer
+        case 59: return 0.040f; // Indian Benjo — snappy plucked steel strings
+        case 60: return 0.400f; // Whistle — sustained breathy tone
+        case 61: return 0.040f; // Clap — short percussive burst + echo
+        case 62: return 0.450f; // Shehnai — sustained quadruple-reed wind
+        case 63: return 0.040f; // Mandolin — plucked double-course strings
+        case 64: return 0.500f; // Sarangi — sustained bowed gut string + taraf
+        case 65: return 0.040f; // Ektara — plucked gourd folk lute
+        case 66: return 0.030f; // Manjira — ringing bronze hand cymbals
+        case 67: return 0.030f; // Kartal — wood clapper + brass jingles
         default: return 0.020f;
     }
 }
@@ -445,6 +500,18 @@ float InstrumentMapper::getMeasureDuration(int id) {
         case 53: return 0.600f; // Dizi
         case 54: return 0.800f; // Harmonium
         case 55: return 0.600f; // Harmonica
+        case 56: return 0.900f; // Dholak Bayan
+        case 57: return 0.500f; // Dholak Dayan
+        case 58: return 0.250f; // Ghungroo
+        case 59: return 0.900f; // Indian Benjo
+        case 60: return 0.600f; // Whistle
+        case 61: return 1.400f; // Clap — echo tail ring-out
+        case 62: return 0.500f; // Shehnai
+        case 63: return 0.850f; // Mandolin
+        case 64: return 1.600f; // Sarangi — sympathetic taraf halo ring-out
+        case 65: return 0.900f; // Ektara
+        case 66: return 1.200f; // Manjira — open bell-metal ring
+        case 67: return 0.300f; // Kartal — wood clack + jingle rattle
         default: return 0.500f;
     }
 }

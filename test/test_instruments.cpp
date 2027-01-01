@@ -1869,6 +1869,37 @@ void testDizi(FaustMixer& mixer, DSPExecutionType execType) {
     mixer.removeTrack(track);
 }
 
+void testDholakHead(FaustMixer& mixer, DSPExecutionType execType, int id, const char* label, float defaultFreq) {
+    int strike = (int)gTestStrike;
+    float freq = (gTestFrequency > 0.0) ? (float)gTestFrequency : defaultFreq;
+    std::cout << "\n=== [Test] " << label << " (freq=" << freq << " Hz, strike=" << strike << ") ===" << std::endl;
+    auto inst = std::make_shared<FaustInstrument>(id, execType, InstrumentMapper::DEFAULT_SAMPLE_RATE);
+    int track = mixer.addTrack(gTestVelocity);
+    mixer.addInstrumentToTrack(track, inst.get());
+    for (int i = 0; i < 6; ++i) {
+        inst->noteOn(freq, 0.85f, strike);
+        usleep(120000);
+        inst->noteOff();
+        usleep(580000);
+    }
+    mixer.removeTrack(track);
+}
+
+void testBenjo(FaustMixer& mixer, DSPExecutionType execType) {
+    std::cout << "\n=== [Test] Indian Benjo (Slow Sustain Test) ===" << std::endl;
+    auto inst = std::make_shared<FaustInstrument>(59, execType, InstrumentMapper::DEFAULT_SAMPLE_RATE);
+    int track = mixer.addTrack(gTestVelocity);
+    mixer.addInstrumentToTrack(track, inst.get());
+    const float notes[] = {392.00f, 523.25f, 659.25f, 783.99f};
+    for (float f : notes) {
+        inst->noteOn(f, 0.85f, 0);
+        usleep(1800000);
+        inst->noteOff();
+        usleep(400000);
+    }
+    mixer.removeTrack(track);
+}
+
 void testHarmonium(FaustMixer& mixer, DSPExecutionType execType) {
     std::cout << "\n=== [Test] Harmonium ===" << std::endl;
     auto inst = std::make_shared<FaustInstrument>(54, execType, InstrumentMapper::DEFAULT_SAMPLE_RATE);
@@ -2183,7 +2214,19 @@ int main(int argc, char* argv[]) {
         {51, "Panflute"},
         {52, "NativeAmericanFlute"},
         {53, "Dizi"},
-        {54, "Harmonium"}
+        {54, "Harmonium"},
+        {56, "DholakBayan"},
+        {57, "DholakDayan"},
+        {58, "Ghungroo"},
+        {59, "Benjo"},
+        {60, "Whistle"},
+        {61, "Clap"},
+        {62, "Shehnai"},
+        {63, "Mandolin"},
+        {64, "Sarangi"},
+        {65, "Ektara"},
+        {66, "Manjira"},
+        {67, "Kartal"}
     };
 
     std::cout << "\n--- Available Instruments ---" << std::endl;
@@ -2257,6 +2300,18 @@ int main(int argc, char* argv[]) {
                 case 52: testNativeAmericanFlute(mixer, execType); break;
                 case 53: testDizi(mixer, execType); break;
                 case 54: testHarmonium(mixer, execType); break;
+                case 56: testDholakHead(mixer, execType, 56, "DholakBayan", 100.0f); break;
+                case 57: testDholakHead(mixer, execType, 57, "DholakDayan", 300.0f); break;
+                case 58: testDholakHead(mixer, execType, 58, "Ghungroo", 500.0f); break;
+                case 59: testBenjo(mixer, execType); break;
+                case 60: testDholakHead(mixer, execType, 60, "Whistle", 880.0f); break;
+                case 61: testDholakHead(mixer, execType, 61, "Clap", 780.0f); break;
+                case 62: testDholakHead(mixer, execType, 62, "Shehnai", 440.0f); break;
+                case 63: testDholakHead(mixer, execType, 63, "Mandolin", 440.0f); break;
+                case 64: testDholakHead(mixer, execType, 64, "Sarangi", 293.66f); break;
+                case 65: testDholakHead(mixer, execType, 65, "Ektara", 196.0f); break;
+                case 66: testDholakHead(mixer, execType, 66, "Manjira", 2200.0f); break;
+                case 67: testDholakHead(mixer, execType, 67, "Kartal", 1050.0f); break;
                 default: break;
             }
         } else {
@@ -2346,6 +2401,18 @@ int main(int argc, char* argv[]) {
                     case 52: testNativeAmericanFlute(mixer, execType); break;
                     case 53: testDizi(mixer, execType); break;
                     case 54: testHarmonium(mixer, execType); break;
+                    case 56: testDholakHead(mixer, execType, 56, "DholakBayan", 100.0f); break;
+                    case 57: testDholakHead(mixer, execType, 57, "DholakDayan", 300.0f); break;
+                    case 58: testDholakHead(mixer, execType, 58, "Ghungroo", 500.0f); break;
+                    case 59: testBenjo(mixer, execType); break;
+                    case 60: testDholakHead(mixer, execType, 60, "Whistle", 880.0f); break;
+                    case 61: testDholakHead(mixer, execType, 61, "Clap", 780.0f); break;
+                case 62: testDholakHead(mixer, execType, 62, "Shehnai", 440.0f); break;
+                case 63: testDholakHead(mixer, execType, 63, "Mandolin", 440.0f); break;
+                case 64: testDholakHead(mixer, execType, 64, "Sarangi", 293.66f); break;
+                case 65: testDholakHead(mixer, execType, 65, "Ektara", 196.0f); break;
+                case 66: testDholakHead(mixer, execType, 66, "Manjira", 2200.0f); break;
+                case 67: testDholakHead(mixer, execType, 67, "Kartal", 1050.0f); break;
                     default: break;
                 }
             } else {
